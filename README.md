@@ -78,7 +78,16 @@
 | BYOK · OpenAI 兼容 | 官方供应商或兼容服务的 Base URL、对应 Key 与实际模型 ID | Chat Completions，Bearer 鉴权 |
 | BYOK · Anthropic | `https://api.anthropic.com/v1`、自己的 Anthropic Key 与模型 ID | Messages，`x-api-key` 鉴权 |
 
-地址可直接填带版本号的 API 根路径。只填域名时自动补 `/v1`。使用自定义部署路径时请写完整 API 根路径。只在本机地址支持明文 HTTP。Key 只存在本机服务进程内，设置界面只回显是否已配置。重启后在界面重新输入，或由自己的启动环境注入 `ZHIMO_ONEAPI_BASE`、`ZHIMO_ONEAPI_KEY`、`ZHIMO_MODEL`。Brave 的可选变量为 `ZHIMO_BRAVE_KEY`。项目不附默认网关、通用令牌或供应商密钥。
+服务地址可填 API 根路径，也可以直接粘贴 curl 里的完整请求地址。只填域名会自动补 `/v1`。只在本机地址支持明文 HTTP。Key 只存在本机服务进程内，设置界面只回显是否已配置。重启后在界面重新输入，或由自己的启动环境注入 `ZHIMO_ONEAPI_BASE`、`ZHIMO_ONEAPI_KEY`、`ZHIMO_MODEL`。Brave 的可选变量为 `ZHIMO_BRAVE_KEY`。
+
+**高级请求参数**可适配需要额外身份信息或推理选项的网关。通常只需填写下面两项中的一项或两项。键名、值及大小写按网关给出的 curl 填写。
+
+| 设置 | 虚构示例 | 行为 |
+| --- | --- | --- |
+| 额外请求头（JSON） | `{"X-Client-Context":{"username":"writer","source":"desk"}}` | 字符串按原值发送，对象会序列化成单行 JSON 字符串。配置绑定请求方式和服务地址，只留在进程内。留空沿用，填 `{}` 清除 |
+| 额外请求体（JSON） | `{"thinking":{"type":"disable"}}` | 与模型请求按顶层字段合并，保留对象、数字和布尔类型。参数随当前模型设置保存在本机数据库。凭据请放到 Key 或额外请求头 |
+
+程序填入 Bearer 或供应商鉴权、JSON Content-Type，以及当前写作任务的 `model`、`messages` 和系统提示。配置对续写、细读和支线比较均生效。通过环境启动 One API 时，`ZHIMO_ONEAPI_HEADERS` 和 `ZHIMO_ONEAPI_BODY` 也接受上表对应的 JSON 对象。
 
 启用模型细读时会发送沿当前路径截取的正文、场景意图、已登记人物和引用素材。最多取最近 30 场、约 4.2 万字符，每场最多约 7000 字符。较长场景保留开头与结尾。素材最多 16 项，每项正文最多 1100 字符。对读现有支线时另附各候选场景的标题、意图和最多 2500 字符正文。后台细读按作品选择开启，至少 50 字词触发，同一稿件不会连续自动重试。联网检索单独发送检索词，收录的搜索摘要可点回原文核对。
 

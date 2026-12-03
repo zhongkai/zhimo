@@ -377,21 +377,50 @@ function researchPane(){
 function settings(forContinuation=false){
  if(offline){modal("模型设置",`<p class="prewrap">当前是便携版，稿件保存在这个浏览器。模型调用和 Brave 全网搜索由本机服务转发。</p><p class="sub"><a href="https://github.com/zhongkai/zhimo" target="_blank" rel="noreferrer">下载完整项目</a>，解压后双击「打开枝墨.command」，或运行 <code>python3 server.py --open</code>。第一次打开后可在这里选择 One API 或 BYOK，填写地址、模型 ID 和自己的 Key。</p><div class="actions">${btn("backup","备份便携版手稿")}${btn("close","知道了","primary")}</div>`);return;}
  modal("模型与检索设置",`<form id="provider-form" class="form"><label>请求方式<select id="mode"><option value="oneapi">One API 网关</option><option value="compatible">BYOK · OpenAI 兼容接口</option><option value="anthropic">BYOK · Anthropic Messages</option></select></label>
- <label>Base URL<input id="base" autocomplete="off" value="${esc(cfg.base)}" placeholder="https://你的网关/v1"></label>
+ <label>服务地址（API 根地址或完整接口地址）<input id="base" autocomplete="off" value="${esc(cfg.base)}" placeholder="https://你的网关/v1"></label>
  <label id="catalog-wrap">网关模型<select id="catalog">${models.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join("")}<option value="">自定义 / 部署别名</option></select></label>
  <label>实际请求的模型 ID<input id="model-id" required value="${esc(cfg.model)}" maxlength="200"></label>
  <label>模型 Key<input id="model-key" type="password" autocomplete="new-password" placeholder="${cfg.hasKey?"此地址已配置，留空沿用":"输入自己的 Key"}"></label>
+ <details id="gateway-options"><summary>高级请求参数</summary>
+ <label>额外请求头（JSON）<textarea id="extra-headers" spellcheck="false" autocomplete="off"></textarea><small id="headers-hint"></small></label>
+ <label>额外请求体（JSON）<textarea id="extra-body" spellcheck="false" placeholder='{"temperature": 0.7}'></textarea><small>按顶层字段合并，保留嵌套 JSON。普通推理参数会随当前模型设置保存。</small></label></details>
  <label>Brave Search Key（全网检索，可选）<input id="brave-key" type="password" autocomplete="new-password" placeholder="${cfg.hasBrave?"已配置，留空沿用":"维基百科无需 Key"}"></label><p class="sub">Key 只保留在本机服务进程内。${forContinuation?"续写会将当前故事路径和引用素材发送到所选模型。":"模型 Key 绑定请求方式和地址。"}</p><div class="feedback" role="status"></div><div class="actions">${btn("forget","清除当前凭据","ghost")}<button class="primary" type="submit">${forContinuation?"保存并续写":"保存设置"}</button></div></form>`);
  const mode=$("#mode"),catalog=$("#catalog"),model=$("#model-id"),base=$("#base");
  mode.value=cfg.mode;catalog.value=models.includes(cfg.model)?cfg.model:"";
- function sync(){ $("#catalog-wrap").hidden=mode.value!=="oneapi";$("#catalog-wrap").style.display=mode.value==="oneapi"?"":"none";}
- sync();mode.onchange=()=>{const same=mode.value===cfg.mode;base.value=same?cfg.base:mode.value==="anthropic"?"https://api.anthropic.com/v1":mode.value==="compatible"?"https://api.openai.com/v1":"";model.value=same?cfg.model:mode.value==="oneapi"?models[0]:"";catalog.value=model.value;$("#model-key").value="";$("#model-key").placeholder=same&&cfg.hasKey?"此地址已配置，留空沿用":"输入该服务的 Key";sync();};
- catalog.onchange=()=>{model.value=catalog.value;model.focus();};model.oninput=()=>catalog.value=models.includes(model.value)?model.value:"";
- base.oninput=()=>{$("#model-key").placeholder="输入此地址使用的 Key";};
+ let lastAddress,lastProfile;
+ function sync(){
+   $("#catalog-wrap").style.display=mode.value==="oneapi"?"":"none";
+   const address=JSON.stringify([mode.value,base.value.trim()]),profile=JSON.stringify([address,model.value.trim()]);
+   const same=mode.value===cfg.mode&&base.value.trim()===cfg.base;
+   if(address!==lastAddress){
+     $("#model-key").value="";$("#extra-headers").value="";
+     $("#model-key").placeholder=same&&cfg.hasKey?"此地址已配置，留空沿用":"输入该服务的 Key";
+     $("#extra-headers").placeholder=same&&cfg.hasExtraHeaders?"已配置，留空沿用":'{"X-Client-Context": {"source": "desk"}}';
+     $("#headers-hint").textContent="对象会转成单行 JSON。请求头只保存在本机进程，留空沿用此地址的设置，填 {} 清除。";
+     lastAddress=address;
+   }
+   if(profile!==lastProfile){
+     const fields=same&&model.value.trim()===cfg.model?cfg.extraBody:null;
+     $("#extra-body").value=fields&&Object.keys(fields).length?JSON.stringify(fields,null,2):"";
+     lastProfile=profile;
+   }
+ }
+ sync();mode.onchange=()=>{const same=mode.value===cfg.mode;base.value=same?cfg.base:mode.value==="anthropic"?"https://api.anthropic.com/v1":mode.value==="compatible"?"https://api.openai.com/v1":"";model.value=same?cfg.model:mode.value==="oneapi"?models[0]:"";catalog.value=models.includes(model.value)?model.value:"";sync();};
+ catalog.onchange=()=>{model.value=catalog.value;sync();model.focus();};model.oninput=()=>{catalog.value=models.includes(model.value)?model.value:"";sync();};
+ base.oninput=sync;
+ function jsonField(selector,label){
+   const field=$(selector);
+   try{
+     const obj=JSON.parse(field.value.trim()||"{}");if(obj&&typeof obj==="object"&&!Array.isArray(obj))return obj;
+   }catch{}
+   $("#gateway-options").open=true;field.focus();throw Error(label+"须为有效的 JSON 对象。");
+ }
  $("#provider-form").onsubmit=async e=>{e.preventDefault();const body={mode:mode.value,base:base.value.trim(),model:model.value.trim()};if($("#model-key").value)body.key=$("#model-key").value;if($("#brave-key").value)body.brave=$("#brave-key").value;
  const formVersion=dialogVersion;
  const submit=e.target.querySelector('[type="submit"]');submit.disabled=true;
  try{
+   if($("#extra-headers").value.trim())body.extraHeaders=jsonField("#extra-headers","额外请求头");
+   body.extraBody=jsonField("#extra-body","额外请求体");
    cfg=await api("/api/settings",body);
    if(!D.open||dialogVersion!==formVersion)return;
    if(forContinuation){
@@ -531,7 +560,7 @@ async function action(el){
  case "collect":{const r=research.results[i];if(state.assets.some(a=>a.url===r.url)){toast("这条来源已经收录");break;}state.assets.push({...r,id:C.id(),kind:"资料",source:new Date().toLocaleDateString("zh-CN"),origin:research.provider==="brave"?"Brave Search":"维基百科"});changed();researchPane();toast("资料已收录");break;}
  case "manual-source":editAsset(null,{kind:"资料"});break;
  case "settings":settings();break;
- case "forget":{cfg=await api("/api/settings",{mode:cfg.mode,base:cfg.base,model:cfg.model,key:"",brave:""});settings();toast("已清除当前模型地址和 Brave 的凭据");break;}
+ case "forget":{cfg=await api("/api/settings",{mode:cfg.mode,base:cfg.base,model:cfg.model,key:"",brave:"",extraHeaders:{}});settings();toast("已清除当前模型地址的凭据、额外请求头和 Brave Key");break;}
  }
 }
 document.addEventListener("click",e=>{const el=e.target.closest("[data-act]");if(!el||!state)return;e.preventDefault();action(el).catch(err=>feedback(err.message));});

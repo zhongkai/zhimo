@@ -1,6 +1,8 @@
 import copy
+from email.parser import BytesParser
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -75,6 +77,74 @@ class WritingDeskTest(unittest.TestCase):
         for value in ("http://external.test","https://name:pw@example.test/v1","https://example.test?secret=x"):
             with self.assertRaises(Problem):endpoint(value)
         self.assertEqual(endpoint("http://localhost:3000"),"http://localhost:3000/v1")
+
+    def test_gateway_settings_reach_chat_request_on_the_wire(self):
+        base = "http://127.0.0.1:8100/v1/chat/completions"
+        identity = {"username":"fixture-writer","source":"desk"}
+        fields = {"thinking":{"type":"disable"}, "temperature":0.25}
+        status, result = self.http("/api/settings", {**self.cfg,"base":base,"model":"custom-test",
+                                  "key":self.key,"extraHeaders":{"writer_context":identity},"extraBody":fields})
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(result)["hasExtraHeaders"])
+        self.assertNotIn(b"fixture-writer", result)
+        wire = io.BytesIO()
+        plans = [n["plan"] for n in self.state["projects"][0]["nodes"][-2:]]
+        answer = json.dumps({"choices":[{"message":{"content":json.dumps({"options":plans})}}]}).encode()
+        response = b"HTTP/1.1 200 OK\r\nContent-Length: "+str(len(answer)).encode()+b"\r\n\r\n"+answer
+        sock = types.SimpleNamespace(sendall=wire.write, makefile=lambda *_:io.BytesIO(response), close=lambda:None)
+        with patch.dict(os.environ, {"no_proxy":"*"}), patch("http.client.HTTPConnection.connect", lambda conn:setattr(conn,"sock",sock)):
+            status, result = self.http("/api/read", {"task":"explore","project":"fog","scene":"s4","revision":0})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(result)["options"], plans)
+        first, rest = wire.getvalue().split(b"\r\n", 1)
+        raw_headers, raw_body = rest.split(b"\r\n\r\n", 1)
+        headers = BytesParser().parsebytes(raw_headers)
+        self.assertEqual(first,b"POST /v1/chat/completions HTTP/1.1")
+        self.assertEqual(headers["Authorization"], "Bearer "+self.key)
+        self.assertEqual(headers["Content-Type"], "application/json")
+        self.assertEqual(json.loads(headers["writer_context"]), identity)
+        payload = json.loads(raw_body)
+        self.assertEqual(payload, {**fields,"model":"custom-test","messages":payload["messages"]})
+        self.assertEqual([m["role"] for m in payload["messages"]], ["system","user"])
+
+    def test_extension_scope_lifetime_and_clearing(self):
+        headers = {"X-Desk":"private-label"}
+        fields = {"temperature":0.75}
+        self.desk.configure({**self.cfg,"extraHeaders":headers,"extraBody":fields})
+        self.assertTrue(self.desk.configure(self.cfg)["hasExtraHeaders"])
+        self.assertNotIn(b"private-label",self.desk.db.read_bytes())
+        restarted = Desk(Path(self.temp.name)).settings()
+        self.assertEqual(restarted["extraBody"],fields)
+        self.assertFalse(restarted["hasExtraHeaders"])
+        other = self.desk.configure({**self.cfg,"base":"https://other.test/v1"})
+        self.assertFalse(other["hasExtraHeaders"])
+        self.assertEqual(other["extraBody"],{})
+        self.assertTrue(self.desk.configure(self.cfg)["hasExtraHeaders"])
+        self.assertFalse(self.desk.configure({**self.cfg,"extraHeaders":{}})["hasExtraHeaders"])
+
+    def test_invalid_request_extensions_leave_configuration_alone(self):
+        initial=self.desk.settings()
+        for bad in ({"extraHeaders":{"AUTHORIZATION":"override"}},{"extraHeaders":{"X-Desk":"a\nb"}},
+                    {"extraHeaders":{"x-desk":"a","X-Desk":"b"}},{"extraHeaders":[]},
+                    {"extraBody":{"messages":[]}},{"extraBody":{"stream":True}},{"extraBody":None},
+                    {"mode":"anthropic","base":"https://example.test/v1/chat/completions"}):
+            with self.subTest(bad=bad), self.assertRaises(Problem):
+                self.desk.configure({**self.cfg,**bad})
+            self.assertEqual(self.desk.settings(),initial)
+
+    def test_gateway_environment_extensions(self):
+        env={"ZHIMO_ONEAPI_BASE":self.cfg["base"],"ZHIMO_ONEAPI_KEY":self.key,"ZHIMO_MODEL":"custom-test",
+             "ZHIMO_ONEAPI_HEADERS":'{"writer_context":{"username":"env-writer"}}',
+             "ZHIMO_ONEAPI_BODY":'{"thinking":{"type":"disable"}}'}
+        with patch.dict(os.environ,env):
+            desk=Desk(Path(self.temp.name))
+        upstream={"choices":[{"message":{"content":json.dumps({"notes":[self.note()]})}}]}
+        with patch("engine.remote",return_value=upstream) as request:
+            desk.post("/api/read",{"task":"review","project":"fog","scene":"s4","revision":0})
+        url,headers,payload=request.call_args.args
+        self.assertEqual(url,self.cfg["base"]+"/chat/completions")
+        self.assertEqual(json.loads(headers["writer_context"]),{"username":"env-writer"})
+        self.assertEqual(payload["thinking"],{"type":"disable"})
 
     def test_model_adapters_and_evidence(self):
         notes=[self.note(),{**self.note(),"quote":"不存在的句子。"}]

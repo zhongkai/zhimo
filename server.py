@@ -13,7 +13,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 import webbrowser
 
-from engine import DEFAULT, MODES, Problem, context, endpoint, model_call, require, search_web, short
+from engine import (DEFAULT, MODES, Problem, context, endpoint, extra_body, extra_headers,
+                    model_call, model_url, require, search_web, short)
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
@@ -63,6 +64,7 @@ class Desk:
         self.db = directory / "desk.sqlite3"
         self.lock = threading.RLock()
         self.keys = {}
+        self.gateway_headers = {}
         self.brave = os.getenv("ZHIMO_BRAVE_KEY","")
         self.config = DEFAULT.copy()
         with self.connect() as db:
@@ -74,8 +76,21 @@ class Desk:
                 self.config.update(json.loads(cfg[0]))
         env_base = os.getenv("ZHIMO_ONEAPI_BASE")
         if env_base:
-            self.config = {"mode":"oneapi","base":endpoint(env_base),"model":os.getenv("ZHIMO_MODEL","gpt-6-sol")}
-            self.keys[("oneapi", self.config["base"])] = os.getenv("ZHIMO_ONEAPI_KEY","")
+            env = {"mode":"oneapi","base":endpoint(env_base),"model":os.getenv("ZHIMO_MODEL","gpt-6-sol")}
+            model_url(env["base"], env["mode"])
+            scope = ("oneapi", env["base"])
+            self.keys[scope] = os.getenv("ZHIMO_ONEAPI_KEY","")
+            try:
+                headers = json.loads(os.getenv("ZHIMO_ONEAPI_HEADERS", "{}"))
+                extra_headers(headers)
+                self.gateway_headers[scope] = headers
+                same = all(self.config.get(k) == v for k,v in env.items())
+                env["extraBody"] = self.config.get("extraBody", {}) if same else {}
+                if "ZHIMO_ONEAPI_BODY" in os.environ:
+                    env["extraBody"] = extra_body(json.loads(os.environ["ZHIMO_ONEAPI_BODY"]))
+            except ValueError:
+                raise Problem("网关环境变量中的额外请求头和请求体须为有效 JSON。") from None
+            self.config = env
 
     @contextmanager
     def connect(self):
@@ -104,7 +119,9 @@ class Desk:
     def settings(self):
         with self.lock:
             c = self.config.copy()
-            return {**c,"hasKey":bool(self.keys.get((c["mode"],c["base"]))),"hasBrave":bool(self.brave)}
+            scope = (c["mode"], c["base"])
+            return {**c,"hasKey":bool(self.keys.get(scope)), "hasExtraHeaders":bool(self.gateway_headers.get(scope)),
+                    "hasBrave":bool(self.brave)}
 
     def configure(self, body):
         mode = body.get("mode")
@@ -112,6 +129,13 @@ class Desk:
         base = endpoint(body["base"]) if body.get("base") else ""
         require(base or not body.get("key"), "填写模型 Key 时也需要指定服务地址。")
         cfg = {"base":base, "mode":mode, "model":body["model"].strip()}
+        if base:
+            model_url(base, mode)
+        headers = body.get("extraHeaders")
+        if "extraHeaders" in body:
+            extra_headers(headers)
+        require(base or not headers, "请先填写额外请求头对应的服务地址。")
+        fields = extra_body(body["extraBody"]) if "extraBody" in body else None
         secrets = {}
         for name in ("key", "brave"):
             if name in body:
@@ -119,11 +143,17 @@ class Desk:
                 require(len(value) < 4096 and all(ord(ch) >= 32 for ch in value), "Key 格式有误。")
                 secrets[name] = value
         with self.lock:
+            same = all(self.config.get(k) == v for k,v in cfg.items())
+            if fields is None:
+                fields = self.config.get("extraBody", {}) if same else {}
+            cfg["extraBody"] = fields
             with self.connect() as db:
                 db.execute("INSERT OR REPLACE INTO prefs VALUES (1,?)",(json.dumps(cfg),))
             self.config = cfg
             if "key" in secrets:
                 self.keys[(mode,base)] = secrets["key"]
+            if headers is not None:
+                self.gateway_headers[(mode, base)] = headers
             if "brave" in secrets:
                 self.brave = secrets["brave"]
             return self.settings()
@@ -141,7 +171,9 @@ class Desk:
                 raise Problem("稿件版本已变化，请刷新后重新评读。",409)
             with self.lock:
                 cfg = self.config.copy()
-                key = self.keys.get((cfg["mode"],cfg["base"]))
+                scope = (cfg["mode"],cfg["base"])
+                key = self.keys.get(scope)
+                cfg["extraHeaders"] = self.gateway_headers.get(scope, {})
             ctx = context(snapshot["state"],data["project"],data["scene"])
             trigger = data.get("trigger")
             if data["task"] == "explore" and isinstance(trigger, dict):

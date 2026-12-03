@@ -41,6 +41,52 @@ def endpoint(value):
     return value if parsed.path.strip("/") else value + "/v1"
 
 
+def model_url(base, mode):
+    base = endpoint(base)
+    route = "/messages" if mode == "anthropic" else "/chat/completions"
+    if base.endswith(("/messages", "/chat/completions")):
+        require(base.endswith(route), "完整接口地址与所选请求方式不符。")
+        return base
+    return base + route
+
+
+def option_object(value, label):
+    require(isinstance(value, dict), label + "须为 JSON 对象。")
+    try:
+        require(len(json.dumps(value, allow_nan=False)) <= 32768, label + "过长。")
+    except (ValueError, TypeError, RecursionError):
+        raise Problem(label + "须为有效 JSON。") from None
+    return value
+
+
+def extra_headers(value):
+    headers = {}
+    protected = {"authorization", "x-api-key", "anthropic-version", "host", "content-length",
+                 "content-type", "accept", "accept-encoding", "transfer-encoding", "connection",
+                 "cookie", "expect", "trailer", "te", "upgrade", "user-agent"}
+    seen = set()
+    for name, field in option_object(value, "额外请求头").items():
+        require(isinstance(name, str) and re.fullmatch(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+", name),
+                "额外请求头名称无效。")
+        lower = name.lower()
+        require(lower not in protected and not lower.startswith("proxy-") and lower not in seen,
+                "额外请求头与协议字段冲突或重复。")
+        seen.add(lower)
+        if isinstance(field, (dict, list)):
+            field = json.dumps(field, ensure_ascii=True, separators=(",", ":"), allow_nan=False)
+        require(isinstance(field, str) and all(32 <= ord(c) <= 126 for c in field),
+                "请求头值请填写单行 ASCII 文本，或使用 JSON 对象。")
+        headers[name] = field
+    return headers
+
+
+def extra_body(value):
+    fields = option_object(value, "额外请求体")
+    require(not ({"model", "messages", "system", "stream"} & fields.keys()),
+            "model、messages、system、stream 由写作台管理。")
+    return fields
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -108,15 +154,17 @@ def model_call(config, key, task, ctx):
     require(key, "请先在模型设置中填写当前服务的 Key。")
     require(task in TASKS, "未知模型任务。")
     user = TASKS[task] + "\n以下是手稿和资料的 JSON：\n" + json.dumps(ctx, ensure_ascii=False)
-    base, model = endpoint(config["base"]), config["model"]
+    url, model = model_url(config["base"], config["mode"]), config["model"]
+    headers = extra_headers(config.get("extraHeaders", {}))
+    fields = extra_body(config.get("extraBody", {}))
     try:
         if config["mode"] == "anthropic":
-            result = remote(base + "/messages", {"x-api-key":key, "anthropic-version":"2023-06-01"},
-                            {"model":model,"system":SYSTEM,"max_tokens":4096,"messages":[{"role":"user","content":user}]})
+            result = remote(url, {**headers, "x-api-key":key, "anthropic-version":"2023-06-01"},
+                            {"max_tokens":4096, **fields, "model":model, "system":SYSTEM,"messages":[{"role":"user","content":user}]})
             answer = "".join(b["text"] for b in result["content"] if b.get("type") == "text")
         else:
-            result = remote(base + "/chat/completions", {"Authorization":"Bearer " + key},
-                            {"model":model,"messages":[{"role":"system","content":SYSTEM},{"role":"user","content":user}]})
+            result = remote(url, {**headers, "Authorization":"Bearer " + key},
+                            {**fields,"model":model,"messages":[{"role":"system","content":SYSTEM},{"role":"user","content":user}]})
             answer = result["choices"][0]["message"]["content"]
         obj = json.loads(re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", answer.strip(), flags=re.I))
         if task == "compare":
