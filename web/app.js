@@ -5,7 +5,9 @@ const safeURL=v=>{try{const u=new URL(v);return /^https?:$/.test(u.protocol)?u.h
 const btn=(act,label,cls="button",extra="")=>`<button type="button" class="${cls}" data-act="${act}" ${extra}>${label}</button>`;
 const attr=(name,value)=>'data-'+name+'="'+esc(value)+'"';
 const offline=typeof window.ZHIMO_BUNDLE!=="undefined", storageKey="zhimo.portable.v1";
+const webDirect=offline && location.protocol==="https:";
 const D=$("#dialog");
+let webSession;
 let state,revision,models,cfg,view="desk",dirty=false,saveTask=null,saveTimer,checkTimer,conflict=false,chart="density",character="",filter="全部",keyword="",research={query:"",provider:"wiki",results:[],done:false},searchRun=0,toastTimer,options=null,fileJob=null,optionOrigin="",busyRead=null,dialogVersion=0;
 const p=()=>state.projects.find(x=>x.id===state.active);
 const n=()=>p().nodes.find(x=>x.id===p().current);
@@ -374,17 +376,41 @@ function researchPane(){
  }catch(err){if(run===searchRun&&view==="research")$("#search-info").innerHTML=esc(err.message)+'　<a target="_blank" rel="noreferrer" href="https://www.bing.com/search?q='+encodeURIComponent(query)+'">在浏览器检索 ↗</a>';}
  };
 }
-function settings(forContinuation=false){
- if(offline){modal("模型设置",`<p class="prewrap">当前是便携版，稿件保存在这个浏览器。模型调用和 Brave 全网搜索由本机服务转发。</p><p class="sub"><a href="https://github.com/zhongkai/zhimo" target="_blank" rel="noreferrer">下载完整项目</a>，解压后双击「打开枝墨.command」，或运行 <code>python3 server.py --open</code>。第一次打开后可在这里选择 One API 或 BYOK，填写地址、模型 ID 和自己的 Key。</p><div class="actions">${btn("backup","备份便携版手稿")}${btn("close","知道了","primary")}</div>`);return;}
- modal("模型与检索设置",`<form id="provider-form" class="form"><label>请求方式<select id="mode"><option value="oneapi">One API 网关</option><option value="compatible">BYOK · OpenAI 兼容接口</option><option value="anthropic">BYOK · Anthropic Messages</option></select></label>
+function settings(pendingTask=""){
+ const taskLabel={explore:"续写",review:"细读",compare:"对读"}[pendingTask];
+ if(offline && !webDirect){modal("模型设置",`<p class="prewrap">当前是便携版，稿件保存在这个浏览器。模型调用和 Brave 全网搜索由本机服务转发。</p><p class="sub"><a href="https://github.com/zhongkai/zhimo" target="_blank" rel="noreferrer">下载完整项目</a>，解压后双击「打开枝墨.command」，或运行 <code>python3 server.py --open</code>。第一次打开后可在这里选择 One API 或 BYOK，填写地址、模型 ID 和自己的 Key。</p><div class="actions">${btn("backup","备份便携版手稿")}${btn("close","知道了","primary")}</div>`);return;}
+ if(webDirect && webSession.locked()){
+   modal("解锁此浏览器的模型配置",`<form id="unlock-form" class="form"><label>本机解锁口令<input type="password" name="pass" autocomplete="off" required></label>
+   <p class="sub">此浏览器已记住加密配置。解锁后可以继续使用原来的模型。</p><div class="feedback" role="status"></div>
+   <div class="actions">${btn("forget","清除已保存的模型配置","ghost")}<button class="primary" type="submit">${taskLabel?"解锁并"+taskLabel:"解锁设置"}</button></div></form>`);
+   const form=$("#unlock-form"),version=dialogVersion;
+   form.onsubmit=async e=>{
+     e.preventDefault();const submit=form.querySelector("[type=submit]");submit.disabled=true;
+     try{cfg=await webSession.unlock(form.elements.pass.value);form.elements.pass.value="";
+       if(!D.open||dialogVersion!==version)return;
+       if(taskLabel)await askModel(pendingTask);else settings();
+     }catch(err){feedback(err.message);}finally{submit.disabled=false;}
+   };return;
+ }
+ modal(webDirect?"连接自己的模型":"模型与检索设置",`<form id="provider-form" class="form"><label>请求方式<select id="mode"><option value="oneapi">One API 网关</option><option value="compatible">BYOK · OpenAI 兼容接口</option><option value="anthropic">BYOK · Anthropic Messages</option></select></label>
  <label>服务地址（API 根地址或完整接口地址）<input id="base" autocomplete="off" value="${esc(cfg.base)}" placeholder="https://你的网关/v1"></label>
  <label id="catalog-wrap">网关模型<select id="catalog">${models.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join("")}<option value="">自定义 / 部署别名</option></select></label>
  <label>实际请求的模型 ID<input id="model-id" required value="${esc(cfg.model)}" maxlength="200"></label>
  <label>模型 Key<input id="model-key" type="password" autocomplete="new-password" placeholder="${cfg.hasKey?"此地址已配置，留空沿用":"输入自己的 Key"}"></label>
+ ${webDirect?`<p class="sub">点击 AI 操作时，浏览器把 Key、当前故事路径和引用素材直接发给上方模型服务；对读时还会发送待比较的支线。GitHub 仅托管页面。默认仅本标签页使用，刷新即清除。拥有此站点访问权限的扩展或同源脚本可能读取使用中的 Key。</p>
+ <label class="autocheck"><input id="remember-model" type="checkbox" ${cfg.remembered?"checked":""}> 记住在此浏览器（加密保存）</label>
+ <label id="pass-wrap" style="display:none">本机解锁口令<input id="vault-pass" type="password" autocomplete="new-password" minlength="8" placeholder="至少 8 位"><small>模型配置加密保存在本浏览器，下次打开时用此口令解锁。口令不会保存。</small></label>`:""}
  <details id="gateway-options"><summary>高级请求参数</summary>
  <label>额外请求头（JSON）<textarea id="extra-headers" spellcheck="false" autocomplete="off"></textarea><small id="headers-hint"></small></label>
- <label>额外请求体（JSON）<textarea id="extra-body" spellcheck="false" placeholder='{"temperature": 0.7}'></textarea><small>按顶层字段合并，保留嵌套 JSON。普通推理参数会随当前模型设置保存。</small></label></details>
- <label>Brave Search Key（全网检索，可选）<input id="brave-key" type="password" autocomplete="new-password" placeholder="${cfg.hasBrave?"已配置，留空沿用":"维基百科无需 Key"}"></label><p class="sub">Key 只保留在本机服务进程内。${forContinuation?"续写会将当前故事路径和引用素材发送到所选模型。":"模型 Key 绑定请求方式和地址。"}</p><div class="feedback" role="status"></div><div class="actions">${btn("forget","清除当前凭据","ghost")}<button class="primary" type="submit">${forContinuation?"保存并续写":"保存设置"}</button></div></form>`);
+ <label>额外请求体（JSON）<textarea id="extra-body" spellcheck="false" placeholder='{"temperature": 0.7}'></textarea><small>按顶层字段合并，保留嵌套 JSON。普通推理参数随当前模型配置使用。</small></label></details>
+ ${webDirect?'<p class="sub">网关需允许此站点跨域访问。如网关仅支持服务端调用，可使用本机版。</p>':`<label>Brave Search Key（全网检索，可选）<input id="brave-key" type="password" autocomplete="new-password" placeholder="${cfg.hasBrave?"已配置，留空沿用":"维基百科无需 Key"}"></label><p class="sub">Key 只保留在本机服务进程内。${taskLabel?"将向所选模型发送当前故事路径和引用素材。":"模型 Key 绑定请求方式和地址。"}</p>`}<div class="feedback" role="status"></div><div class="actions">${btn("forget",webDirect?"清除浏览器模型配置":"清除当前凭据","ghost")}<button class="primary" type="submit">${taskLabel?"保存并"+taskLabel:"保存设置"}</button></div></form>`);
+ if(webDirect){
+   $("#remember-model").onchange=e=>{
+     const needsPass=e.target.checked&&!cfg.remembered;
+     $("#pass-wrap").style.display=needsPass?"":"none";$("#vault-pass").required=needsPass;
+     if(!needsPass)$("#vault-pass").value="";
+   };
+ }
  const mode=$("#mode"),catalog=$("#catalog"),model=$("#model-id"),base=$("#base");
  mode.value=cfg.mode;catalog.value=models.includes(cfg.model)?cfg.model:"";
  let lastAddress,lastProfile;
@@ -396,7 +422,7 @@ function settings(forContinuation=false){
      $("#model-key").value="";$("#extra-headers").value="";
      $("#model-key").placeholder=same&&cfg.hasKey?"此地址已配置，留空沿用":"输入该服务的 Key";
      $("#extra-headers").placeholder=same&&cfg.hasExtraHeaders?"已配置，留空沿用":'{"X-Client-Context": {"source": "desk"}}';
-     $("#headers-hint").textContent="对象会转成单行 JSON。请求头只保存在本机进程，留空沿用此地址的设置，填 {} 清除。";
+     $("#headers-hint").textContent=webDirect?"对象会转成单行 JSON，随 Key 一起保存或清除。留空沿用此地址的设置，填 {} 清除。":"对象会转成单行 JSON。请求头只保存在本机进程，留空沿用此地址的设置，填 {} 清除。";
      lastAddress=address;
    }
    if(profile!==lastProfile){
@@ -415,17 +441,18 @@ function settings(forContinuation=false){
    }catch{}
    $("#gateway-options").open=true;field.focus();throw Error(label+"须为有效的 JSON 对象。");
  }
- $("#provider-form").onsubmit=async e=>{e.preventDefault();const body={mode:mode.value,base:base.value.trim(),model:model.value.trim()};if($("#model-key").value)body.key=$("#model-key").value;if($("#brave-key").value)body.brave=$("#brave-key").value;
+ $("#provider-form").onsubmit=async e=>{e.preventDefault();const body={mode:mode.value,base:base.value.trim(),model:model.value.trim()};if($("#model-key").value)body.key=$("#model-key").value;if($("#brave-key")?.value)body.brave=$("#brave-key").value;
  const formVersion=dialogVersion;
  const submit=e.target.querySelector('[type="submit"]');submit.disabled=true;
  try{
    if($("#extra-headers").value.trim())body.extraHeaders=jsonField("#extra-headers","额外请求头");
    body.extraBody=jsonField("#extra-body","额外请求体");
-   cfg=await api("/api/settings",body);
+   cfg=webDirect?await webSession.save(body,$("#remember-model").checked,$("#vault-pass").value):await api("/api/settings",body);
+   if(webDirect){for(const field of e.target.querySelectorAll('input[type=password],#extra-headers'))field.value="";}
    if(!D.open||dialogVersion!==formVersion)return;
-   if(forContinuation){
-     if(!cfg.hasKey){feedback("请填写这个模型服务的 Key，再开始续写。");return;}
-     await askModel("explore");
+   if(taskLabel){
+     if(!cfg.hasKey){feedback("请填写这个模型服务的 Key，再开始"+taskLabel+"。");return;}
+     await askModel(pendingTask);
    }else{D.close();scheduleRead();toast("设置已保存");}
  }catch(err){feedback(err.message);}finally{submit.disabled=false;}};
 }
@@ -459,7 +486,7 @@ function showOptions(fresh){
    <details class="draft-details"><summary>比较情节与人物</summary><dl>${rows.map(([k,t])=>`<dt>${t}</dt><dd>${esc(o[k])}</dd>`).join("")}</dl></details>
  </article>`).join("");
  modal("比较故事走向",`<p class="flowhint">接在《${esc(s.title)}》之后 · ${esc(optionOrigin)}</p><div class="options">${cards}</div><div class="feedback" role="status"></div>
-   <div class="actions">${btn("blank-draft","自己接写","ghost")}${btn("ai-explore",icon("spark",14)+" AI 续写")}${!offline&&options.length>=2&&options.every(o=>o.id)?btn("ai-compare","模型对读支线"):""}</div>`,true);
+   <div class="actions">${btn("blank-draft","自己接写","ghost")}${btn("ai-explore",icon("spark",14)+" AI 续写")}${(!offline||webDirect)&&options.length>=2&&options.every(o=>o.id)?btn("ai-compare","模型对读支线"):""}</div>`,true);
 }
 function retainOptions(){
  for(const o of options){
@@ -474,10 +501,10 @@ function reviewPanel(){
  modal("模型细读",`<p class="flowhint">${esc(review.model)} · 阅读这条路径的 ${review.scenes} 场</p>${review.notes.map((x,i)=>`<div class="fullnote"><span class="chip">${esc(x.type)}</span><blockquote class="sourcetext">${esc(x.quote)}</blockquote><p>${esc(x.reading)}</p><p class="sub">${esc(x.question)}</p>${btn("review-quote","定位到手稿 "+icon("arrow",12),"minilink",attr("i",i))}</div>`).join("")}<div class="actions">${btn("refresh-review","重新细读")}</div>`);
 }
 async function askModel(task,background=false){
- if(offline && task==="explore"){
+ if(offline && !webDirect && task==="explore"){
    modal("AI 续写",`<p>AI 续写需要在本机版连接自己的模型。当前页面可以直接打开分支试写，稿件保存在这个浏览器。</p><p class="sub"><a href="https://github.com/zhongkai/zhimo" target="_blank" rel="noreferrer">获取本机版 ↗</a>，解压后运行 <code>python3 server.py --open</code>，点「AI 续写」连接模型。</p><div class="actions">${btn("backup","备份当前手稿","ghost")}${btn("explore","先试写分支","primary")}</div>`);return;
  }
- if(offline||!cfg.hasKey){if(!background)settings(task==="explore");return;}
+ if((offline&&!webDirect)||!cfg.hasKey){if(!background)settings(task);return;}
  if(busyRead){if(!background)feedback("正在等待模型响应。");return;}
  const w=p(),s=n(),finger=currentFingerprint(),compareKey=()=>comparisonBasis(w,s),childKey=compareKey();const token={};busyRead=token;
  if(!background)modal(task==="review"?"细读当前路径":"推演故事走向",'<p class="sub" role="status">正在阅读手稿和本路径引用的素材…</p><p class="sub">可以关闭窗口继续写作。稿件改动后，过期结果会自动舍弃。</p>');
@@ -485,7 +512,7 @@ async function askModel(task,background=false){
  try{
  await flush();
  const trigger=task==="explore"?C.observations(w,s,C.path(w,s.id).slice(-2).map(x=>C.inspect(x,w.cast)))[0]:null;
- const result=await api("/api/read",{task,project:w.id,scene:s.id,revision,...(trigger?{trigger:{quote:trigger.quote,question:trigger.title}}:{})});
+ const result=webDirect?await webSession.read(task,BrowserModel.context(C.path(w,s.id),w,state.assets,task,trigger),window.ZHIMO_BUNDLE.prompts):await api("/api/read",{task,project:w.id,scene:s.id,revision,...(trigger?{trigger:{quote:trigger.quote,question:trigger.title}}:{})});
  const same=w===p()&&s===n(),show=!background&&same&&D.open&&dialogVersion===modalAt;
  if(C.fingerprint(w,s,state.assets)!==finger || task==="compare" && compareKey()!==childKey){if(show)D.close();if(!background)toast("手稿已经变化，请重新评读");return;}
  if(task==="review"){s.review={...result,key:finger};changed();if(show)reviewPanel();else if(!background)toast("细读完成，已保存到原场景");}
@@ -560,7 +587,7 @@ async function action(el){
  case "collect":{const r=research.results[i];if(state.assets.some(a=>a.url===r.url)){toast("这条来源已经收录");break;}state.assets.push({...r,id:C.id(),kind:"资料",source:new Date().toLocaleDateString("zh-CN"),origin:research.provider==="brave"?"Brave Search":"维基百科"});changed();researchPane();toast("资料已收录");break;}
  case "manual-source":editAsset(null,{kind:"资料"});break;
  case "settings":settings();break;
- case "forget":{cfg=await api("/api/settings",{mode:cfg.mode,base:cfg.base,model:cfg.model,key:"",brave:"",extraHeaders:{}});settings();toast("已清除当前模型地址的凭据、额外请求头和 Brave Key");break;}
+ case "forget":{if(webDirect){cfg=webSession.forget();settings();toast("本浏览器的模型配置已清除");break;}cfg=await api("/api/settings",{mode:cfg.mode,base:cfg.base,model:cfg.model,key:"",brave:"",extraHeaders:{}});settings();toast("已清除当前模型地址的凭据、额外请求头和 Brave Key");break;}
  }
 }
 document.addEventListener("click",e=>{const el=e.target.closest("[data-act]");if(!el||!state)return;e.preventDefault();action(el).catch(err=>feedback(err.message));});
@@ -570,6 +597,9 @@ document.addEventListener("keydown",e=>{
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k" && (!D.open || D.classList.contains("palette"))){e.preventDefault();if(D.open)D.close();else palette();}
  if(e.key==="Escape"&&!D.open)$("#workspace").classList.remove("peek");
  if(e.key==="Enter"&&e.target.matches("g[data-act]"))action(e.target);
+});
+D.addEventListener("close",()=>{
+ if(webDirect && !D.open && D.querySelector("#provider-form, #unlock-form"))$("#dialog-body").replaceChildren();
 });
 D.addEventListener("click",e=>{if(e.target===D){const r=D.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)D.close();}});
 $("#pick-file").onchange=async e=>{const f=e.target.files[0];if(!f||!fileJob)return;const job=fileJob;fileJob=null;try{if(f.size>20*1024*1024)throw Error("单次导入请小于 20 MiB。");await job(f);}catch(err){feedback(err.message);}};
@@ -581,6 +611,13 @@ window.addEventListener("beforeunload",e=>{if(dirty||saveTask){e.preventDefault(
  let snapshot;
  if(offline){snapshot=JSON.parse(localStorage.getItem(storageKey)||"null")||{revision:0,state:window.ZHIMO_BUNDLE.seed};models=window.ZHIMO_BUNDLE.models;cfg={mode:"oneapi",base:"",model:"gpt-6-sol",hasKey:false};}
  else [snapshot,cfg,models]=await Promise.all([api("/api/state"),api("/api/settings"),api("/models.json")]);
+ if(webDirect){webSession=BrowserModel.session(localStorage);cfg=webSession.info();
+   window.addEventListener("storage",e=>{
+     if((e.key===BrowserModel.storageKey || e.key===null) && cfg.remembered){
+       cfg=webSession.lock();if(D.open)D.close();toast("浏览器中的模型配置已更新，请重新连接。");
+     }
+   });
+ }
  state=snapshot.state;revision=snapshot.revision;
  try{if(localStorage.getItem("zhimo.margin")==="off")$("#workspace").classList.add("alone");}catch{}
  if(!/Mac|iPhone|iPad/.test(navigator.platform))$("#mod-k").textContent="Ctrl K";

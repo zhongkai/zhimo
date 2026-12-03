@@ -1,0 +1,63 @@
+const {test} = require("node:test");
+const assert = require("node:assert/strict");
+const {webcrypto} = require("node:crypto");
+if (!globalThis.crypto) globalThis.crypto=webcrypto;
+const app=require("../web/browser-model.js"), core=require("../web/core.js"), seed=require("../web/seed.json");
+function storage() {
+  const data=new Map();
+  return {getItem:k=>data.get(k)??null, setItem:(k,v)=>data.set(k,v), removeItem:k=>data.delete(k)};
+}
+const config={mode:"oneapi",base:"https://example.test/v1",model:"fiction",key:"fixture-only",
+  extraHeaders:{"writer_context":{username:"demo"}},extraBody:{thinking:{type:"disable"}}};
+const prompts={system:"fiction editor",tasks:{explore:"two scenes",review:"review",compare:"compare"}};
+const work=seed.projects[0], route=core.path(work,"s4");
+const ctx=app.context(route,work,seed.assets,"explore"), options=work.nodes.slice(-2).map(n=>n.plan);
+test("tab-only, encrypted reload, explicit unlock and forget",async()=>{
+  const store=storage(), tab=app.session(store);
+  await tab.save(config,false,"");
+  assert.equal(store.getItem(app.storageKey),null);
+  await tab.save(config,true,"sample passphrase");
+  const disk=store.getItem(app.storageKey);for(const text of ["fixture-only","example.test","sample passphrase","writer_context"])assert.ok(!disk.includes(text));
+  const reopened=app.session(store);assert.equal(reopened.locked(),true);assert.equal(reopened.info().hasKey,false);
+  await assert.rejects(reopened.unlock("incorrect"));await reopened.unlock("sample passphrase");assert.equal(reopened.info().hasExtraHeaders,true);
+  await assert.rejects(reopened.save({mode:"oneapi",base:"https://new.test",model:"fiction"},true,""),/Key/);
+  await reopened.save({...config,key:undefined},false,"");assert.equal(store.getItem(app.storageKey),null);
+  reopened.forget();assert.equal(reopened.info().hasKey,false);
+});
+test("only the scoped HTTPS destination receives credentials, context and options",async t=>{
+  const tab=app.session(storage());await tab.save(config,false);
+  t.mock.method(globalThis,"fetch",async(url,init)=>{
+    assert.equal(url,"https://example.test/v1/chat/completions");
+    assert.equal(init.mode,"cors");assert.equal(init.credentials,"omit");assert.equal(init.redirect,"error");
+    assert.equal(init.headers.get("Authorization"),"Bearer fixture-only");
+    assert.deepEqual(JSON.parse(init.headers.get("writer_context")),{username:"demo"});
+    const payload=JSON.parse(init.body);assert.deepEqual(payload.thinking,config.extraBody.thinking);
+    const sent=JSON.parse(payload.messages[1].content.split("JSON：\n").at(-1));
+    assert.deepEqual(sent.scenes.map(s=>s.id),["s1","s2","s3","s4"]);
+    const links=new Set(route.flatMap(s=>s.links));
+    assert.deepEqual(sent.linked_assets.map(a=>a.title),seed.assets.filter(a=>links.has(a.id)).map(a=>a.title));
+    return Response.json({choices:[{message:{content:JSON.stringify({options})}}]});
+  });
+  assert.equal((await tab.read("explore",ctx,prompts)).options.length,2);
+  for(const variant of [{base:"http://bad.test"},{base:"https://user:pass@bad.test"},{extraHeaders:{Authorization:"x"}},{extraBody:{messages:[]}}]){
+    await assert.rejects(tab.save({...config,...variant},false));
+  }
+});
+test("Anthropic browser protocol and grounded review",async t=>{
+  const tab=app.session(storage());await tab.save({...config,mode:"anthropic",base:"https://example.test/v1/messages"},false);
+  const note={scene:"s4",type:"人物弧光",quote:"十七分钟。",reading:"她选择记录。",question:"谁会看到？"};
+  t.mock.method(globalThis,"fetch",async(url,init)=>{
+    assert.equal(url,"https://example.test/v1/messages");assert.equal(init.headers.get("x-api-key"),config.key);
+    assert.equal(init.headers.get("anthropic-dangerous-direct-browser-access"),"true");
+    assert.equal(init.headers.has("Authorization"),false);assert.equal(JSON.parse(init.body).system,prompts.system);
+    return Response.json({content:[{type:"text",text:JSON.stringify({notes:[note,{...note,quote:"未写的话"}]})}]});
+  });
+  assert.deepEqual((await tab.read("review",ctx,prompts)).notes,[note]);
+});
+test("comparisons use only actual candidate IDs and sanitize model results",()=>{
+  const compare=app.context(route,work,seed.assets,"compare");
+  const assessments=compare.alternatives.map(a=>({id:a.id,...Object.fromEntries(["move","near","later","setup","tradeoff"].map(k=>[k,"说明"]))}));
+  assert.deepEqual(app.result("compare",{assessments},compare).assessments,assessments);
+  assert.throws(()=>app.result("compare",{assessments:[assessments[0],assessments[0]]},compare));
+  assert.throws(()=>app.result("explore",{options:[{},{}]},ctx));
+});

@@ -24,7 +24,7 @@
 
 把光标放到第四场，点稿纸底部的 **试写分支**，就能并排读到渡工和许伯两种后续。点 **打开试写**，光标会落在那篇草稿末尾，可以接着写。分支标题上方可以返回比较，或把改好的这篇选入主线。想从空白页开始，直接点 **自己接写**。
 
-本机版点 **AI 续写** 会从当前场景生成两个开头。第一次填写 One API 或 BYOK 后，点 **保存并续写** 就能看到结果。新生成的两稿排在已有分支前面。网页版可直接试写已有分支和离线练习，调用自己的模型请打开本机版。
+网页版和本机版点 **AI 续写** 会从当前场景生成两个开头。第一次填写 One API 或 BYOK 后，点 **保存并续写** 就能看到结果。新生成的两稿排在已有分支前面。网页版支持允许浏览器跨域调用的模型网关，也可以直接试写已有分支或离线练习。
 
 点左上角作品名打开故事树。按 **⌘ K**（Windows / Linux 用 **Ctrl K**）查找命令或场景，也可以点右上角的放大镜。在正文按 **⌘ Enter / Ctrl Enter** 可从当前场景接写一场。创意资产、资料检索、模型设置、导出都在同一处命令列表。
 
@@ -64,7 +64,20 @@
 
 ## GitHub Pages
 
-线上首页直接打开《雾港来信》，写作、分支、页边笔记与导出都在浏览器运行，稿件保存在当前浏览器。使用模型细读或 Brave 全网搜索时，请启动本机版并配置自己的 Key。
+线上首页直接打开《雾港来信》，写作、分支、页边笔记与导出都在浏览器运行，稿件保存在当前浏览器。点 **AI 续写**，选择 One API、OpenAI 兼容接口或 Anthropic Messages，填入自己的 HTTPS 服务地址、模型 ID 和 Key，再点 **保存并续写**。浏览器直接向所填地址发送当前路径和引用素材。返回的两个开头会成为可编辑的分支。模型细读和支线对读也可手动发起。Brave 全网搜索和自动停笔细读由本机版提供。
+
+**Key 在哪里**　默认只在当前页面内存中使用，刷新即清除。勾选 **记住在此浏览器** 后，自设解锁口令。浏览器用 PBKDF2-SHA256 和 AES-GCM 加密整份模型配置，再写入 localStorage。下次使用模型时输入口令即可，手稿可以直接打开。可在模型设置中清除配置，手稿及 JSON 备份均不含模型配置。解锁期间，拥有页面访问权限的扩展或被篡改的同源脚本仍可能读取正在使用的凭据，请用独立、限额的 Key。
+
+**网关如何开启跨域**　对当前站点允许的 Origin 是 `https://zhongkai.github.io`，没有仓库路径。浏览器会先发送 OPTIONS 预检。网关应先检查 Origin，对允许的来源返回成功响应，并在实际 POST 响应（包括错误响应）中也返回相同的 Allow-Origin。预检不携带模型 Key，实际 POST 仍须验证 Key。下面以一个使用自定义请求头的 One API 网关为例。
+
+```http
+Access-Control-Allow-Origin: https://zhongkai.github.io
+Access-Control-Allow-Methods: POST, OPTIONS
+Access-Control-Allow-Headers: Authorization, Content-Type, X-Client-Context
+Vary: Origin
+```
+
+把 `X-Client-Context` 替换成实际使用的额外请求头名。Anthropic Messages 需要允许 `Content-Type, x-api-key, anthropic-version, anthropic-dangerous-direct-browser-access` 以及自行添加的请求头。公司网关还需浏览器所在设备能访问内网。使用托管网关时，由网关运营方配置这些响应头。本机 Python 版继续从服务端转发请求，适用于未开放浏览器直连的服务。
 
 站点从 `main` 分支的 `/docs` 发布。修改前端后运行 `python3 build_portable.py`，会同时更新离线文件与线上入口。
 
@@ -78,14 +91,14 @@
 | BYOK · OpenAI 兼容 | 官方供应商或兼容服务的 Base URL、对应 Key 与实际模型 ID | Chat Completions，Bearer 鉴权 |
 | BYOK · Anthropic | `https://api.anthropic.com/v1`、自己的 Anthropic Key 与模型 ID | Messages，`x-api-key` 鉴权 |
 
-服务地址可填 API 根路径，也可以直接粘贴 curl 里的完整请求地址。只填域名会自动补 `/v1`。只在本机地址支持明文 HTTP。Key 只存在本机服务进程内，设置界面只回显是否已配置。重启后在界面重新输入，或由自己的启动环境注入 `ZHIMO_ONEAPI_BASE`、`ZHIMO_ONEAPI_KEY`、`ZHIMO_MODEL`。Brave 的可选变量为 `ZHIMO_BRAVE_KEY`。
+服务地址可填 API 根路径，也可以直接粘贴 curl 里的完整请求地址。只填域名会自动补 `/v1`。网页版直连使用 HTTPS；本机版也支持回环地址的明文 HTTP。本机版的 Key 只存在本机服务进程内，设置界面只回显是否已配置。重启后在界面重新输入，或由自己的启动环境注入 `ZHIMO_ONEAPI_BASE`、`ZHIMO_ONEAPI_KEY`、`ZHIMO_MODEL`。Brave 的可选变量为 `ZHIMO_BRAVE_KEY`。
 
 **高级请求参数**可适配需要额外身份信息或推理选项的网关。通常只需填写下面两项中的一项或两项。键名、值及大小写按网关给出的 curl 填写。
 
 | 设置 | 虚构示例 | 行为 |
 | --- | --- | --- |
-| 额外请求头（JSON） | `{"X-Client-Context":{"username":"writer","source":"desk"}}` | 字符串按原值发送，对象会序列化成单行 JSON 字符串。配置绑定请求方式和服务地址，只留在进程内。留空沿用，填 `{}` 清除 |
-| 额外请求体（JSON） | `{"thinking":{"type":"disable"}}` | 与模型请求按顶层字段合并，保留对象、数字和布尔类型。参数随当前模型设置保存在本机数据库。凭据请放到 Key 或额外请求头 |
+| 额外请求头（JSON） | `{"X-Client-Context":{"username":"writer","source":"desk"}}` | 字符串按原值发送，对象会序列化成单行 JSON 字符串。配置绑定请求方式和服务地址，本机版只留在进程内。留空沿用，填 `{}` 清除 |
+| 额外请求体（JSON） | `{"thinking":{"type":"disable"}}` | 与模型请求按顶层字段合并，保留对象、数字和布尔类型。本机版将参数随当前模型设置保存在本机数据库。凭据请放到 Key 或额外请求头 |
 
 程序填入 Bearer 或供应商鉴权、JSON Content-Type，以及当前写作任务的 `model`、`messages` 和系统提示。配置对续写、细读和支线比较均生效。通过环境启动 One API 时，`ZHIMO_ONEAPI_HEADERS` 和 `ZHIMO_ONEAPI_BODY` 也接受上表对应的 JSON 对象。
 

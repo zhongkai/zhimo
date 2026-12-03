@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oatUtZTuPTns8r5kkTHJTZwQErwTYWxUfV40Zw+xHPc=' 'sha256-B6l2PM2hdP7Z/96VHapxZejhF9XAyu+AmUFqKFfFa38=' 'sha256-w2JWByUyrWsNt+6bVlHI7hfaxXcEw8396yDr08w2fTg=' 'sha256-dEuPT1txhE1HAtvpU/VRnNMCIJA6fEy0zFtF5x3Dm7w=' 'sha256-aXWdfKBZNCK+DmxW1K7NGURFwBpdukHYvnR7tU8vzME=' 'sha256-7+xTzywtc2ZeQzB72Qa6+BCQuBljrvnMd2KN+dvm/oA=' 'sha256-OdpbNsQZo4YfceeSWKfP0DcXHon3cKDe6IErjQQC6hw='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https:; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#fbfaf7"><title>枝墨 · 手稿</title>
 <style>:root {
   --paper:#fbfaf7; --side:#f5f4ef; --ink:#282e2a; --muted:#656e66; --line:#dddfd7;
@@ -170,7 +170,7 @@ var ZhimoMarkdown=(()=>{var Dr=Object.defineProperty;var Sd=Object.getOwnPropert
 		\${}
 	}
 }`,{label:"class",detail:"definition",type:"keyword"}),pe('import {${names}} from "${module}"\n${}',{label:"import",detail:"named",type:"keyword"}),pe('import ${name} from "${module}"\n${}',{label:"import",detail:"default",type:"keyword"})],Q1=Yu.concat([pe("interface ${name} {\n	${}\n}",{label:"interface",detail:"definition",type:"keyword"}),pe("type ${name} = ${type}",{label:"type",detail:"definition",type:"keyword"}),pe("enum ${name} {\n	${}\n}",{label:"enum",detail:"definition",type:"keyword"})]),Eu=new Pi,_u=new Set(["Script","Block","FunctionExpression","FunctionDeclaration","ArrowFunction","MethodDeclaration","ForStatement"]);function vn(n){return(e,t)=>{let i=e.node.getChild("VariableDefinition");return i&&t(i,n),!0}}var x1=["FunctionDeclaration"],k1={FunctionDeclaration:vn("function"),ClassDeclaration:vn("class"),ClassExpression:()=>!0,EnumDeclaration:vn("constant"),TypeAliasDeclaration:vn("type"),NamespaceDeclaration:vn("namespace"),VariableDefinition(n,e){n.matchContext(x1)||e(n,"variable")},TypeDefinition(n,e){e(n,"type")},__proto__:null};function Vu(n,e){let t=Eu.get(e);if(t)return t;let i=[],r=!0;function s(o,l){let a=n.sliceString(o.from,o.to);i.push({label:a,type:l})}return e.cursor(z.IncludeAnonymous).iterate(o=>{if(r)r=!1;else if(o.name){let l=k1[o.name];if(l&&l(o,s)||_u.has(o.name))return!1}else if(o.to-o.from>8192){for(let l of Vu(n,o.node))i.push(l);return!1}}),Eu.set(e,i),i}var ju=/^[\w$\xa1-\uffff][\w$\d\xa1-\uffff]*$/,Wu=["TemplateString","String","RegExp","LineComment","BlockComment","VariableDefinition","TypeDefinition","Label","PropertyDefinition","PropertyName","PrivatePropertyDefinition","PrivatePropertyName","JSXText","JSXAttributeValue","JSXOpenTag","JSXCloseTag","JSXSelfClosingTag",".","?."];function w1(n){let e=B(n.state).resolveInner(n.pos,-1);if(Wu.indexOf(e.name)>-1)return null;let t=e.name=="VariableName"||e.to-e.from<20&&ju.test(n.state.sliceDoc(e.from,e.to));if(!t&&!n.explicit)return null;let i=[];for(let r=e;r;r=r.parent)_u.has(r.name)&&(i=i.concat(Vu(n.state.doc,r)));return{options:i,from:t?e.from:n.pos,validFor:ju}}var Fe=Zt.define({name:"javascript",parser:Lu.configure({props:[Ot.add({IfStatement:Ci({except:/^\s*({|else\b)/}),TryStatement:Ci({except:/^\s*({|catch\b|finally\b)/}),LabeledStatement:gc,SwitchBody:n=>{let e=n.textAfter,t=/^\s*\}/.test(e),i=/^\s*(case|default)\b/.test(e);return n.baseIndent+(t?0:i?1:2)*n.unit},Block:pc({closing:"}"}),ArrowFunction:n=>n.baseIndent+n.unit,"TemplateString BlockComment":()=>null,"Statement Property":Ci({except:/^\s*{/}),JSXElement(n){let e=/^\s*<\//.test(n.textAfter);return n.lineIndent(n.node.from)+(e?0:n.unit)},JSXEscape(n){let e=/\s*\}/.test(n.textAfter);return n.lineIndent(n.node.from)+(e?0:n.unit)},"JSXOpenTag JSXSelfClosingTag"(n){return n.column(n.node.from)+n.unit}}),pt.add({"Block ClassBody SwitchBody EnumBody ObjectExpression ArrayExpression ObjectType":wr,BlockComment(n){return{from:n.from+2,to:n.to-2}},JSXElement(n){let e=n.firstChild;if(!e||e.name=="JSXSelfClosingTag")return null;let t=n.lastChild;return{from:e.to,to:t.type.isError?n.to:t.from}},"JSXSelfClosingTag JSXOpenTag"(n){var e;let t=(e=n.firstChild)===null||e===void 0?void 0:e.nextSibling,i=n.lastChild;return!t||t.type.isError?null:{from:t.to,to:i.type.isError?n.to:i.from}}})]}),languageData:{closeBrackets:{brackets:["(","[","{","'",'"',"`"]},commentTokens:{line:"//",block:{open:"/*",close:"*/"}},indentOnInput:/^\s*(?:case |default:|\{|\}|<\/)$/,wordChars:"$"}}),Du={test:n=>/^JSX/.test(n.name),facet:fn({commentTokens:{block:{open:"{/*",close:"*/}"}}})},El=Fe.configure({dialect:"ts"},"typescript"),jl=Fe.configure({dialect:"jsx",props:[kr.add(n=>n.isTop?[Du]:void 0)]}),zl=Fe.configure({dialect:"jsx ts",props:[kr.add(n=>n.isTop?[Du]:void 0)]},"typescript"),Bu=n=>({label:n,type:"keyword"}),qu="break case const continue default delete export extends false finally in instanceof let new return static super switch this throw true typeof var yield".split(" ").map(Bu),$1=qu.concat(["declare","implements","private","protected","public"].map(Bu));function Iu(n={}){let e=n.jsx?n.typescript?zl:jl:n.typescript?El:Fe,t=n.typescript?Q1.concat($1):Yu.concat(qu);return new Ie(e,[Fe.data.of({autocomplete:ff(Wu,cf(t))}),Fe.data.of({autocomplete:w1}),n.jsx?T1:[]])}function P1(n){for(;;){if(n.name=="JSXOpenTag"||n.name=="JSXSelfClosingTag"||n.name=="JSXFragmentTag")return n;if(n.name=="JSXEscape"||!n.parent)return null;n=n.parent}}function zu(n,e,t=n.length){for(let i=e?.firstChild;i;i=i.nextSibling)if(i.name=="JSXIdentifier"||i.name=="JSXBuiltin"||i.name=="JSXNamespacedName"||i.name=="JSXMemberExpression")return n.sliceString(i.from,Math.min(i.to,t));return""}var v1=typeof navigator=="object"&&/Android\b/.test(navigator.userAgent),T1=C.inputHandler.of((n,e,t,i,r)=>{if((v1?n.composing:n.compositionStarted)||n.state.readOnly||e!=t||i!=">"&&i!="/"||!Fe.isActiveAt(n.state,e,-1))return!1;let s=r(),{state:o}=s,l=o.changeByRange(a=>{var h;let{head:c}=a,f=B(o).resolveInner(c-1,-1),u;if(f.name=="JSXStartTag"&&(f=f.parent),!(o.doc.sliceString(c-1,c)!=i||f.name=="JSXAttributeValue"&&f.to>c)){if(i==">"&&f.name=="JSXFragmentTag")return{range:a,changes:{from:c,insert:"</>"}};if(i=="/"&&f.name=="JSXStartCloseTag"){let d=f.parent,O=d.parent;if(O&&d.from==c-2&&((u=zu(o.doc,O.firstChild,c))||((h=O.firstChild)===null||h===void 0?void 0:h.name)=="JSXFragmentTag")){let p=`${u}>`;return{range:b.cursor(c+p.length,-1),changes:{from:c,insert:p}}}}else if(i==">"){let d=P1(f);if(d&&d.name=="JSXOpenTag"&&!/^\/?>|^<\//.test(o.doc.sliceString(c,c+2))&&(u=zu(o.doc,d,c)))return{range:a,changes:{from:c,insert:`</${u}>`}}}}return{range:a}});return l.changes.empty?!1:(n.dispatch([s,o.update(l,{userEvent:"input.complete",scrollIntoView:!0})]),!0)});var Tn=["_blank","_self","_top","_parent"],Yl=["ascii","utf-8","utf-16","latin1","latin1"],_l=["get","post","put","delete"],Vl=["application/x-www-form-urlencoded","multipart/form-data","text/plain"],Te=["true","false"],T={},C1={a:{attrs:{href:null,ping:null,type:null,media:null,target:Tn,hreflang:null}},abbr:T,address:T,area:{attrs:{alt:null,coords:null,href:null,target:null,ping:null,media:null,hreflang:null,type:null,shape:["default","rect","circle","poly"]}},article:T,aside:T,audio:{attrs:{src:null,mediagroup:null,crossorigin:["anonymous","use-credentials"],preload:["none","metadata","auto"],autoplay:["autoplay"],loop:["loop"],controls:["controls"]}},b:T,base:{attrs:{href:null,target:Tn}},bdi:T,bdo:T,blockquote:{attrs:{cite:null}},body:T,br:T,button:{attrs:{form:null,formaction:null,name:null,value:null,autofocus:["autofocus"],disabled:["autofocus"],formenctype:Vl,formmethod:_l,formnovalidate:["novalidate"],formtarget:Tn,type:["submit","reset","button"]}},canvas:{attrs:{width:null,height:null}},caption:T,center:T,cite:T,code:T,col:{attrs:{span:null}},colgroup:{attrs:{span:null}},command:{attrs:{type:["command","checkbox","radio"],label:null,icon:null,radiogroup:null,command:null,title:null,disabled:["disabled"],checked:["checked"]}},data:{attrs:{value:null}},datagrid:{attrs:{disabled:["disabled"],multiple:["multiple"]}},datalist:{attrs:{data:null}},dd:T,del:{attrs:{cite:null,datetime:null}},details:{attrs:{open:["open"]}},dfn:T,div:T,dl:T,dt:T,em:T,embed:{attrs:{src:null,type:null,width:null,height:null}},eventsource:{attrs:{src:null}},fieldset:{attrs:{disabled:["disabled"],form:null,name:null}},figcaption:T,figure:T,footer:T,form:{attrs:{action:null,name:null,"accept-charset":Yl,autocomplete:["on","off"],enctype:Vl,method:_l,novalidate:["novalidate"],target:Tn}},h1:T,h2:T,h3:T,h4:T,h5:T,h6:T,head:{children:["title","base","link","style","meta","script","noscript","command"]},header:T,hgroup:T,hr:T,html:{attrs:{manifest:null}},i:T,iframe:{attrs:{src:null,srcdoc:null,name:null,width:null,height:null,sandbox:["allow-top-navigation","allow-same-origin","allow-forms","allow-scripts"],seamless:["seamless"]}},img:{attrs:{alt:null,src:null,ismap:null,usemap:null,width:null,height:null,crossorigin:["anonymous","use-credentials"]}},input:{attrs:{alt:null,dirname:null,form:null,formaction:null,height:null,list:null,max:null,maxlength:null,min:null,name:null,pattern:null,placeholder:null,size:null,src:null,step:null,value:null,width:null,accept:["audio/*","video/*","image/*"],autocomplete:["on","off"],autofocus:["autofocus"],checked:["checked"],disabled:["disabled"],formenctype:Vl,formmethod:_l,formnovalidate:["novalidate"],formtarget:Tn,multiple:["multiple"],readonly:["readonly"],required:["required"],type:["hidden","text","search","tel","url","email","password","datetime","date","month","week","time","datetime-local","number","range","color","checkbox","radio","file","submit","image","reset","button"]}},ins:{attrs:{cite:null,datetime:null}},kbd:T,keygen:{attrs:{challenge:null,form:null,name:null,autofocus:["autofocus"],disabled:["disabled"],keytype:["RSA"]}},label:{attrs:{for:null,form:null}},legend:T,li:{attrs:{value:null}},link:{attrs:{href:null,type:null,hreflang:null,media:null,sizes:["all","16x16","16x16 32x32","16x16 32x32 64x64"]}},map:{attrs:{name:null}},mark:T,menu:{attrs:{label:null,type:["list","context","toolbar"]}},meta:{attrs:{content:null,charset:Yl,name:["viewport","application-name","author","description","generator","keywords"],"http-equiv":["content-language","content-type","default-style","refresh"]}},meter:{attrs:{value:null,min:null,low:null,high:null,max:null,optimum:null}},nav:T,noscript:T,object:{attrs:{data:null,type:null,name:null,usemap:null,form:null,width:null,height:null,typemustmatch:["typemustmatch"]}},ol:{attrs:{reversed:["reversed"],start:null,type:["1","a","A","i","I"]},children:["li","script","template","ul","ol"]},optgroup:{attrs:{disabled:["disabled"],label:null}},option:{attrs:{disabled:["disabled"],label:null,selected:["selected"],value:null}},output:{attrs:{for:null,form:null,name:null}},p:T,param:{attrs:{name:null,value:null}},pre:T,progress:{attrs:{value:null,max:null}},q:{attrs:{cite:null}},rp:T,rt:T,ruby:T,samp:T,script:{attrs:{type:["text/javascript"],src:null,async:["async"],defer:["defer"],charset:Yl}},section:T,select:{attrs:{form:null,name:null,size:null,autofocus:["autofocus"],disabled:["disabled"],multiple:["multiple"]}},slot:{attrs:{name:null}},small:T,source:{attrs:{src:null,type:null,media:null}},span:T,strong:T,style:{attrs:{type:["text/css"],media:null,scoped:null}},sub:T,summary:T,sup:T,table:T,tbody:T,td:{attrs:{colspan:null,rowspan:null,headers:null}},template:T,textarea:{attrs:{dirname:null,form:null,maxlength:null,name:null,placeholder:null,rows:null,cols:null,autofocus:["autofocus"],disabled:["disabled"],readonly:["readonly"],required:["required"],wrap:["soft","hard"]}},tfoot:T,th:{attrs:{colspan:null,rowspan:null,headers:null,scope:["row","col","rowgroup","colgroup"]}},thead:T,time:{attrs:{datetime:null}},title:T,tr:T,track:{attrs:{src:null,label:null,default:null,kind:["subtitles","captions","descriptions","chapters","metadata"],srclang:null}},ul:{children:["li","script","template","ul","ol"]},var:T,video:{attrs:{src:null,poster:null,width:null,height:null,crossorigin:["anonymous","use-credentials"],preload:["auto","metadata","none"],autoplay:["autoplay"],mediagroup:["movie"],muted:["muted"],controls:["controls"]}},wbr:T},Fu={accesskey:null,class:null,contenteditable:Te,contextmenu:null,dir:["ltr","rtl","auto"],draggable:["true","false","auto"],dropzone:["copy","move","link","string:","file:"],hidden:["hidden"],id:null,inert:["inert"],itemid:null,itemprop:null,itemref:null,itemscope:["itemscope"],itemtype:null,lang:["ar","bn","de","en-GB","en-US","es","fr","hi","id","ja","pa","pt","ru","tr","zh"],spellcheck:Te,autocorrect:Te,autocapitalize:Te,style:null,tabindex:null,title:null,translate:["yes","no"],rel:["stylesheet","alternate","author","bookmark","help","license","next","nofollow","noreferrer","prefetch","prev","search","tag"],role:"alert application article banner button cell checkbox complementary contentinfo dialog document feed figure form grid gridcell heading img list listbox listitem main navigation region row rowgroup search switch tab table tabpanel textbox timer".split(" "),"aria-activedescendant":null,"aria-atomic":Te,"aria-autocomplete":["inline","list","both","none"],"aria-busy":Te,"aria-checked":["true","false","mixed","undefined"],"aria-controls":null,"aria-describedby":null,"aria-disabled":Te,"aria-dropeffect":null,"aria-expanded":["true","false","undefined"],"aria-flowto":null,"aria-grabbed":["true","false","undefined"],"aria-haspopup":Te,"aria-hidden":Te,"aria-invalid":["true","false","grammar","spelling"],"aria-label":null,"aria-labelledby":null,"aria-level":null,"aria-live":["off","polite","assertive"],"aria-multiline":Te,"aria-multiselectable":Te,"aria-owns":null,"aria-posinset":null,"aria-pressed":["true","false","mixed","undefined"],"aria-readonly":Te,"aria-relevant":null,"aria-required":Te,"aria-selected":["true","false","undefined"],"aria-setsize":null,"aria-sort":["ascending","descending","none","other"],"aria-valuemax":null,"aria-valuemin":null,"aria-valuenow":null,"aria-valuetext":null},Hu="beforeunload copy cut dragstart dragover dragleave dragenter dragend drag paste focus blur change click load mousedown mouseenter mouseleave mouseup keydown keyup resize scroll unload".split(" ").map(n=>"on"+n);for(let n of Hu)Fu[n]=null;var ri=class{constructor(e,t){this.tags={...C1,...e},this.globalAttrs={...Fu,...t},this.allTags=Object.keys(this.tags),this.globalAttrNames=Object.keys(this.globalAttrs)}};ri.default=new ri;function si(n,e,t=n.length){if(!e)return"";let i=e.firstChild,r=i&&i.getChild("TagName");return r?n.sliceString(r.from,Math.min(r.to,t)):""}function Li(n,e=!1){for(;n;n=n.parent)if(n.name=="Element")if(e)e=!1;else return n;return null}function Ku(n,e,t){let i=t.tags[si(n,Li(e))];return i?.children||t.allTags}function Wl(n,e){let t=[];for(let i=Li(e);i&&!i.type.isTop;i=Li(i.parent)){let r=si(n,i);if(r&&i.lastChild.name=="CloseTag")break;r&&t.indexOf(r)<0&&(e.name=="EndTag"||e.from>=i.firstChild.to)&&t.push(r)}return t}var Ju=/^[:\-\.\w\u00b7-\uffff]*$/;function Nu(n,e,t,i,r){let s=/\s*>/.test(n.sliceDoc(r,r+5))?"":">",o=Li(t,t.name=="StartTag"||t.name=="TagName");return{from:i,to:r,options:Ku(n.doc,o,e).map(l=>({label:l,type:"type"})).concat(Wl(n.doc,t).map((l,a)=>({label:"/"+l,apply:"/"+l+s,type:"type",boost:99-a}))),validFor:/^\/?[:\-\.\w\u00b7-\uffff]*$/}}function Gu(n,e,t,i){let r=/\s*>/.test(n.sliceDoc(i,i+5))?"":">";return{from:t,to:i,options:Wl(n.doc,e).map((s,o)=>({label:s,apply:s+r,type:"type",boost:99-o})),validFor:Ju}}function Z1(n,e,t,i){let r=[],s=0;for(let o of Ku(n.doc,t,e))r.push({label:"<"+o,type:"type"});for(let o of Wl(n.doc,t))r.push({label:"</"+o+">",type:"type",boost:99-s++});return{from:i,to:i,options:r,validFor:/^<\/?[:\-\.\w\u00b7-\uffff]*$/}}function A1(n,e,t,i,r){let s=Li(t),o=s?e.tags[si(n.doc,s)]:null,l=o&&o.attrs?Object.keys(o.attrs):[],a=o&&o.globalAttrs===!1?l:l.length?l.concat(e.globalAttrNames):e.globalAttrNames;return{from:i,to:r,options:a.map(h=>({label:h,type:"property"})),validFor:Ju}}function X1(n,e,t,i,r){var s;let o=(s=t.parent)===null||s===void 0?void 0:s.getChild("AttributeName"),l=[],a;if(o){let h=n.sliceDoc(o.from,o.to),c=e.globalAttrs[h];if(!c){let f=Li(t),u=f?e.tags[si(n.doc,f)]:null;c=u?.attrs&&u.attrs[h]}if(c){let f=n.sliceDoc(i,r).toLowerCase(),u='"',d='"';/^['"]/.test(f)?(a=f[0]=='"'?/^[^"]*$/:/^[^']*$/,u="",d=n.sliceDoc(r,r+1)==f[0]?"":f[0],f=f.slice(1),i++):a=/^[^\s<>='"]*$/;for(let O of c)l.push({label:O,apply:u+O+d,type:"constant"})}}return{from:i,to:r,options:l,validFor:a}}function ed(n,e){let{state:t,pos:i}=e,r=B(t).resolveInner(i,-1),s=r.resolve(i);for(let o=i,l;s==r&&(l=r.childBefore(o));){let a=l.lastChild;if(!a||!a.type.isError||a.from<a.to)break;s=r=l,o=a.from}return r.name=="TagName"?r.parent&&/CloseTag$/.test(r.parent.name)?Gu(t,r,r.from,i):Nu(t,n,r,r.from,i):r.name=="StartTag"||r.name=="IncompleteTag"?Nu(t,n,r,i,i):r.name=="StartCloseTag"||r.name=="IncompleteCloseTag"?Gu(t,r,i,i):r.name=="OpenTag"||r.name=="SelfClosingTag"||r.name=="AttributeName"?A1(t,n,r,r.name=="AttributeName"?r.from:i,i):r.name=="Is"||r.name=="AttributeValue"||r.name=="UnquotedAttributeValue"?X1(t,n,r,r.name=="Is"?i:r.from,i):e.explicit&&(s.name=="Element"||s.name=="Text"||s.name=="Document")?Z1(t,n,r,i):null}function td(n){return ed(ri.default,n)}function R1(n){let{extraTags:e,extraGlobalAttributes:t}=n,i=t||e?new ri(e,t):ri.default;return r=>ed(i,r)}var M1=Fe.parser.configure({top:"SingleExpression"}),id=[{tag:"script",attrs:n=>n.type=="text/typescript"||n.lang=="ts",parser:El.parser},{tag:"script",attrs:n=>n.type=="text/babel"||n.type=="text/jsx",parser:jl.parser},{tag:"script",attrs:n=>n.type=="text/typescript-jsx",parser:zl.parser},{tag:"script",attrs(n){return/^(importmap|speculationrules|application\/(.+\+)?json)$/i.test(n.type)},parser:M1},{tag:"script",attrs(n){return!n.type||/^(?:text|application)\/(?:x-)?(?:java|ecma)script$|^module$|^$/i.test(n.type)},parser:Fe.parser},{tag:"style",attrs(n){return(!n.lang||n.lang=="css")&&(!n.type||/^(text\/)?(x-)?(stylesheet|css)$/i.test(n.type))},parser:Pn.parser}],nd=[{name:"style",parser:Pn.parser.configure({top:"Styles"})}].concat(Hu.map(n=>({name:n,parser:Fe.parser}))),rd=Zt.define({name:"html",parser:bu.configure({props:[Ot.add({Element(n){let e=/^(\s*)(<\/)?/.exec(n.textAfter);return n.node.to<=n.pos+e[0].length?n.continue():n.lineIndent(n.node.from)+(e[2]?0:n.unit)},"OpenTag CloseTag SelfClosingTag"(n){return n.column(n.node.from)+n.unit},Document(n){if(n.pos+/\s*/.exec(n.textAfter)[0].length<n.node.to)return n.continue();let e=null,t;for(let i=n.node;;){let r=i.lastChild;if(!r||r.name!="Element"||r.to!=i.to)break;e=i=r}return e&&!((t=e.lastChild)&&(t.name=="CloseTag"||t.name=="SelfClosingTag"))?n.lineIndent(e.from)+n.unit:null}}),pt.add({Element(n){let e=n.firstChild,t=n.lastChild;return!e||e.name!="OpenTag"?null:{from:e.to,to:t.name=="CloseTag"?t.from:n.to}}}),jo.add({"OpenTag CloseTag":n=>n.getChild("TagName")})]}),languageData:{commentTokens:{block:{open:"<!--",close:"-->"}},indentOnInput:/^\s*<\/\w+\W$/,wordChars:"-_"}}),Wr=rd.configure({wrap:Cl(id,nd)});function sd(n={}){let e="",t;n.matchClosingTags===!1&&(e="noMatch"),n.selfClosingTags===!0&&(e=(e?e+" ":"")+"selfClosing"),(n.nestedLanguages&&n.nestedLanguages.length||n.nestedAttributes&&n.nestedAttributes.length)&&(t=Cl((n.nestedLanguages||[]).concat(id),(n.nestedAttributes||[]).concat(nd)));let i=t?rd.configure({wrap:t,dialect:e}):e?Wr.configure({dialect:e}):Wr;return new Ie(i,[Wr.data.of({autocomplete:R1(n)}),n.autoCloseTags!==!1?E1:[],Iu().support,Xu().support])}var Uu=new Set("area base br col command embed frame hr img input keygen link meta param source track wbr menuitem".split(" "));function L1(n,e,t){for(var i;;){if(((i=e.lastChild)===null||i===void 0?void 0:i.name)!="CloseTag")return!1;let r=e.parent;if(!r||si(n,r)!=t)return!0;e=r}}var E1=C.inputHandler.of((n,e,t,i,r)=>{if(n.composing||n.state.readOnly||e!=t||i!=">"&&i!="/"||!Wr.isActiveAt(n.state,e,-1))return!1;let s=r(),{state:o}=s,l=o.changeByRange(a=>{var h;let c=o.doc.sliceString(a.from-1,a.to)==i,{head:f}=a,u=B(o).resolveInner(f,-1),d;if(c&&i==">"&&u.name=="EndTag"){let O=u.parent;if((d=si(o.doc,O.parent,f))&&!Uu.has(d)&&!L1(o.doc,O.parent,d)){let p=f+(o.doc.sliceString(f,f+1)===">"?1:0),g=`</${d}>`;return{range:a,changes:{from:f,to:p,insert:g}}}}else if(c&&i=="/"&&u.name=="IncompleteCloseTag"){let O=u.parent;if(u.from==f-2&&((h=O.lastChild)===null||h===void 0?void 0:h.name)!="CloseTag"&&(d=si(o.doc,O,f))&&!Uu.has(d)){let p=f+(o.doc.sliceString(f,f+1)===">"?1:0),g=`${d}>`;return{range:b.cursor(f+g.length,-1),changes:{from:f,to:p,insert:g}}}}return{range:a}});return l.changes.empty?!1:(n.dispatch([s,o.update(l,{userEvent:"input.complete",scrollIntoView:!0})]),!0)});var ad=fn({commentTokens:{block:{open:"<!--",close:"-->"}}}),hd=new A,cd=Df.configure({props:[pt.add(n=>!n.is("Block")||n.is("Document")||ql(n)!=null||j1(n)?void 0:(e,t)=>({from:t.doc.lineAt(e.from).to,to:e.to})),hd.add(ql),Ot.add({Document:()=>null}),Ct.add({Document:ad})]});function ql(n){let e=/^(?:ATX|Setext)Heading(\d)$/.exec(n.name);return e?+e[1]:void 0}function j1(n){return n.name=="OrderedList"||n.name=="BulletList"}function z1(n,e){let t=n;for(;;){let i=t.nextSibling,r;if(!i||(r=ql(i.type))!=null&&r<=e)break;t=i}return t.to}var Y1=Sc.of((n,e,t)=>{for(let i=B(n).resolveInner(t,-1);i&&!(i.from<e);i=i.parent){let r=i.type.prop(hd);if(r==null)continue;let s=z1(i,r);if(s>t)return{from:t,to:s}}return null});function Il(n){return new Oe(ad,n,[],"markdown")}var _1=Il(cd),V1=cd.configure([If,Uf,Gf,Ff,{props:[pt.add({Table:(n,e)=>({from:e.doc.lineAt(n.from).to,to:n.to})})]}]),Ei=Il(V1);function W1(n,e){return t=>{if(t&&n){let i=null;if(t=/\S*/.exec(t)[0],typeof n=="function"?i=n(t):i=cn.matchLanguageName(n,t,!0),i instanceof cn)return i.support?i.support.language.parser:an.getSkippingParser(i.load());if(i)return i.parser}return e?e.parser:null}}var Cn=class{constructor(e,t,i,r,s,o,l){this.node=e,this.from=t,this.to=i,this.spaceBefore=r,this.spaceAfter=s,this.type=o,this.item=l}blank(e,t=!0){let i=this.spaceBefore+(this.node.name=="Blockquote"?">":"");if(e!=null){for(;i.length<e;)i+=" ";return i}else{for(let r=this.to-this.from-i.length-this.spaceAfter.length;r>0;r--)i+=" ";return i+(t?this.spaceAfter:"")}}marker(e,t){let i=this.node.name=="OrderedList"?String(+ud(this.item,e)[2]+t):"";return this.spaceBefore+i+this.type+this.spaceAfter}};function fd(n,e){let t=[],i=[];for(let r=n;r;r=r.parent){if(r.name=="FencedCode")return i;(r.name=="ListItem"||r.name=="Blockquote")&&t.push(r)}for(let r=t.length-1;r>=0;r--){let s=t[r],o,l=e.lineAt(s.from),a=s.from-l.from;if(s.name=="Blockquote"&&(o=/^ *>( ?)/.exec(l.text.slice(a))))i.push(new Cn(s,a,a+o[0].length,"",o[1],">",null));else if(s.name=="ListItem"&&s.parent.name=="OrderedList"&&(o=/^( *)\d+([.)])( *)/.exec(l.text.slice(a)))){let h=o[3],c=o[0].length;h.length>=4&&(h=h.slice(0,h.length-4),c-=4),i.push(new Cn(s.parent,a,a+c,o[1],h,o[2],s))}else if(s.name=="ListItem"&&s.parent.name=="BulletList"&&(o=/^( *)([-+*])( {1,4}\[[ xX]\])?( +)/.exec(l.text.slice(a)))){let h=o[4],c=o[0].length;h.length>4&&(h=h.slice(0,h.length-4),c-=4);let f=o[2];o[3]&&(f+=o[3].replace(/[xX]/," ")),i.push(new Cn(s.parent,a,a+c,o[1],h,f,s))}}return i}function ud(n,e){return/^(\s*)(\d+)(?=[.)])/.exec(e.sliceString(n.from,n.from+10))}function Dl(n,e,t,i=0){for(let r=-1,s=n;;){if(s.name=="ListItem"){let l=ud(s,e),a=+l[2];if(r>=0){if(a!=r+1)return;t.push({from:s.from+l[1].length,to:s.from+l[0].length,insert:String(r+2+i)})}r=a}let o=s.nextSibling;if(!o)break;s=o}}function Nl(n,e){let t=/^[ \t]*/.exec(n)[0].length;if(!t||e.facet(At)!="	")return n;let i=we(n,4,t),r="";for(let s=i;s>0;)s>=4?(r+="	",s-=4):(r+=" ",s--);return r+n.slice(t)}var D1=(n={})=>({state:e,dispatch:t})=>{let i=B(e),{doc:r}=e,s=null,o=e.changeByRange(l=>{if(!l.empty||!Ei.isActiveAt(e,l.from,-1)&&!Ei.isActiveAt(e,l.from,1))return s={range:l};let a=l.from,h=r.lineAt(a),c=fd(i.resolveInner(a,-1),r);for(;c.length&&c[c.length-1].from>a-h.from;)c.pop();if(!c.length)return s={range:l};let f=c[c.length-1];if(f.to-f.spaceAfter.length>a-h.from)return s={range:l};let u=a>=f.to-f.spaceAfter.length&&!/\S/.test(h.text.slice(f.to));if(f.item&&u){if(f.item.from<h.from&&!/^[\s>]*$/.test(h.text.slice(0,f.to)))return s={range:l};let S=f.node.firstChild,x=f.node.getChild("ListItem","ListItem");if(S.to>=a||x&&x.to<a||h.from>0&&!/[^\s>]/.test(r.lineAt(h.from-1).text)||n.nonTightLists===!1){let y=c.length>1?c[c.length-2]:null,R,$="";y&&y.item?(R=h.from+y.from,$=y.marker(r,1)):R=h.from+(y?y.to:0);let P=[{from:R,to:a,insert:$}];return f.node.name=="OrderedList"&&Dl(f.item,r,P,-2),y&&y.node.name=="OrderedList"&&Dl(y.item,r,P),{range:b.cursor(R+$.length),changes:P}}else{let y=ld(c,e,h);return{range:b.cursor(a+y.length+1),changes:{from:h.from,insert:y+e.lineBreak}}}}if(f.node.name=="Blockquote"&&u&&h.from){let S=r.lineAt(h.from-1),x=/>\s*$/.exec(S.text);if(x&&x.index==f.from){let y=e.changes([{from:S.from+x.index,to:S.to},{from:h.from+f.from,to:h.to}]);return{range:l.map(y),changes:y}}}let d=[];f.node.name=="OrderedList"&&Dl(f.item,r,d);let O=f.item&&f.item.from<h.from,p="";if(!O||/^[\s\d.)\-+*>]*/.exec(h.text)[0].length>=f.to)for(let S=0,x=c.length-1;S<=x;S++)p+=S==x&&!O?c[S].marker(r,1):c[S].blank(S<x?we(h.text,4,c[S+1].from)-p.length:null);let g=a;for(;g>h.from&&/\s/.test(h.text.charAt(g-h.from-1));)g--;return p=Nl(p,e),q1(f.node,e.doc)&&(p=ld(c,e,h)+e.lineBreak+p),d.push({from:g,to:a,insert:e.lineBreak+p}),{range:b.cursor(g+p.length+1),changes:d}});return s?!1:(t(e.update(o,{scrollIntoView:!0,userEvent:"input"})),!0)},B1=D1();function od(n){return n.name=="QuoteMark"||n.name=="ListMark"}function q1(n,e){if(n.name!="OrderedList"&&n.name!="BulletList")return!1;let t=n.firstChild,i=n.getChild("ListItem","ListItem");if(!i)return!1;let r=e.lineAt(t.to),s=e.lineAt(i.from),o=/^[\s>]*$/.test(r.text);return r.number+(o?0:1)<s.number}function ld(n,e,t){let i="";for(let r=0,s=n.length-2;r<=s;r++)i+=n[r].blank(r<s?we(t.text,4,n[r+1].from)-i.length:null,r<s);return Nl(i,e)}function I1(n,e){let t=n.resolveInner(e,-1),i=e;od(t)&&(i=t.from,t=t.parent);for(let r;r=t.childBefore(i);)if(od(r))i=r.from;else if(r.name=="OrderedList"||r.name=="BulletList")t=r.lastChild,i=t.to;else break;return t}var N1=({state:n,dispatch:e})=>{let t=B(n),i=null,r=n.changeByRange(s=>{let o=s.from,{doc:l}=n;if(s.empty&&Ei.isActiveAt(n,s.from)){let a=l.lineAt(o),h=fd(I1(t,o),l);if(h.length){let c=h[h.length-1],f=c.to-c.spaceAfter.length+(c.spaceAfter?1:0);if(o-a.from>f&&!/\S/.test(a.text.slice(f,o-a.from)))return{range:b.cursor(a.from+f),changes:{from:a.from+f,to:o}};if(o-a.from==f&&(c.item&&a.from<=c.item.from||/^[\s>]*$/.test(a.text.slice(0,c.to)))){let u=a.from+c.from;if(c.item&&c.node.from<c.item.from&&/\S/.test(a.text.slice(c.from,c.to))){let d=c.blank(we(a.text,4,c.to)-we(a.text,4,c.from));return u==a.from&&(d=Nl(d,n)),{range:b.cursor(u+d.length),changes:{from:u,to:a.from+c.to,insert:d}}}if(u<o)return{range:b.cursor(u),changes:{from:u,to:o}}}}}return i={range:s}});return i?!1:(e(n.update(r,{scrollIntoView:!0,userEvent:"delete"})),!0)},Gl=[{key:"Enter",run:B1},{key:"Backspace",run:N1}],dd=sd({matchClosingTags:!1});function Od(n={}){let{codeLanguages:e,defaultCodeLanguage:t,addKeymap:i=!0,base:{parser:r}=_1,completeHTMLTags:s=!0,pasteURLAsLink:o=!0,htmlTagLanguage:l=dd}=n;if(!(r instanceof Qn))throw new RangeError("Base parser provided to `markdown` should be a Markdown parser");let a=n.extensions?[n.extensions]:[],h=[l.support,Y1],c;o&&h.push(H1),t instanceof Ie?(h.push(t.support),c=t.language):t&&(c=t);let f=e||c?W1(e,c):void 0;a.push(Bf({codeParser:f,htmlParser:l.language.parser})),i&&h.push(lt.high(Ft.of(Gl)));let u=Il(r.configure(a));return s&&h.push(u.data.of({autocomplete:G1})),new Ie(u,h)}function G1(n){let{state:e,pos:t}=n,i=/<[:\-\.\w\u00b7-\uffff]*$/.exec(e.sliceDoc(t-25,t));if(!i)return null;let r=B(e).resolveInner(t,-1);for(;r&&!r.type.isTop;){if(r.name=="CodeBlock"||r.name=="FencedCode"||r.name=="ProcessingInstructionBlock"||r.name=="CommentBlock"||r.name=="Link"||r.name=="Image")return null;r=r.parent}return{from:t-i[0].length,to:t,options:U1(),validFor:/^<[:\-\.\w\u00b7-\uffff]*$/}}var Bl=null;function U1(){if(Bl)return Bl;let n=td(new Ar(U.create({extensions:dd}),0,!0));return Bl=n?n.options:[]}var F1=/code|horizontalrule|html|link|comment|processing|escape|entity|image|mark|url/i,H1=C.domEventHandlers({paste:(n,e)=>{var t;let{main:i}=e.state.selection;if(i.empty)return!1;let r=(t=n.clipboardData)===null||t===void 0?void 0:t.getData("text/plain");if(!r||!/^(https?:\/\/|mailto:|xmpp:|www\.)/.test(r)||(/^www\./.test(r)&&(r="https://"+r),!Ei.isActiveAt(e.state,i.from,1)))return!1;let s=B(e.state),o=!1;return s.iterate({from:i.from,to:i.to,enter:l=>{(l.from>i.from||F1.test(l.name))&&(o=!0)},leave:l=>{l.to<i.to&&(o=!0)}}),o?!1:(e.dispatch({changes:[{from:i.from,insert:"["},{from:i.to,insert:`](${r})`}],userEvent:"input.paste",scrollIntoView:!0}),!0)}});var pd={StrongEmphasis:"md-strong",Emphasis:"md-em",InlineCode:"md-code",Strikethrough:"md-strike",Link:"md-link",CodeText:"md-code"},K1=new Set(["HeaderMark","EmphasisMark","QuoteMark","CodeMark","LinkMark","StrikethroughMark"]);function md(n){let e=[],t=n.state.doc,i=n.state.selection.main,r=t.lineAt(i.from).number,s=t.lineAt(i.to).number,o=new Set,l=(a,h)=>{let c=a.from+"/"+h;o.has(c)||(o.add(c),e.push(E.line({class:h}).range(a.from)))};for(let{from:a,to:h}of n.visibleRanges)B(n.state).iterate({from:a,to:h,enter(c){let{name:f,from:u,to:d}=c;if(d<=u)return;let O=t.lineAt(u),p=n.hasFocus&&O.number>=r&&O.number<=s;/^ATXHeading[1-6]$/.test(f)&&l(O,"md-heading md-h"+f.slice(-1)),f==="QuoteMark"&&l(O,"md-quote"),(f==="ListMark"||f==="TaskMarker")&&e.push(E.mark({class:"md-listmark"}).range(u,d)),pd[f]&&e.push(E.mark({class:pd[f]}).range(u,d));let g=c.node.parent,S=(f==="URL"||f==="LinkTitle")&&g?.name==="Link"&&t.sliceString(g.from,g.from+1)==="[";if(K1.has(f)||S)if(p)e.push(E.mark({class:"md-punct"}).range(u,d));else{let x=(f==="HeaderMark"||f==="QuoteMark")&&t.sliceString(d,d+1)===" ";e.push(E.replace({}).range(u,d+(x?1:0)))}}});return E.set(e,!0)}var J1=De.fromClass(class{constructor(n){this.decorations=md(n)}update(n){(n.docChanged||n.selectionSet||n.viewportChanged||n.focusChanged||B(n.startState)!==B(n.state))&&(this.decorations=md(n.view))}},{decorations:n=>n.decorations});function gd(n){return e=>{let{from:t,to:i}=e.state.selection.main,r=e.state.doc,s=t>=n.length&&r.sliceString(t-n.length,t)===n&&r.sliceString(i,i+n.length)===n,o=r.sliceString(t,i),l=s?t-n.length:t+n.length;return e.dispatch({changes:{from:s?t-n.length:t,to:s?i+n.length:i,insert:s?o:n+o+n},selection:b.range(l,l+o.length),annotations:ee.userEvent.of("input.format")}),!0}}function eS(n,e,t,i){let r=[Od({base:Ei}),Zc(),Gh(),J1,C.lineWrapping,Fh("\u4ECE\u8FD9\u91CC\u5199\u8D77\u2026"),C.contentAttributes.of({role:"textbox","aria-multiline":"true","aria-label":"Markdown \u6B63\u6587",spellcheck:"false"}),Ft.of([{key:"Mod-Enter",run:()=>(queueMicrotask(t.branch),!0)},...Gl,{key:"Mod-b",run:gd("**")},{key:"Mod-i",run:gd("*")},{key:"ArrowUp",run:o=>o.state.selection.main.empty&&o.state.selection.main.head===0&&t.step(-1)},{key:"ArrowDown",run:o=>o.state.selection.main.empty&&o.state.selection.main.head===o.state.doc.length&&t.step(1)},...Mc,...lf]),C.updateListener.of(o=>{o.docChanged?t.edit(o.state.doc.toString(),o.state.selection.main.head):o.view.hasFocus&&(o.selectionSet||o.focusChanged)&&t.caret(o.state.selection.main.head)})],s=i&&i.doc.toString()===e.text?i.update({effects:D.reconfigure.of(r)}).state:U.create({doc:e.text,extensions:r});return new C({state:s,parent:n})}function tS(n,e,t=e){n.dispatch({selection:{anchor:e,head:t},effects:C.scrollIntoView(e,{y:"nearest"})}),n.focus()}return kd(iS);})();
-</script><script>window.ZHIMO_BUNDLE={"seed": {"version": 1, "active": "fog", "projects": [{"id": "fog", "title": "雾港来信", "format": "小说", "cast": ["沈遥", "许伯"], "current": "s4", "nodes": [{"id": "s1", "parent": null, "title": "回港", "text": "沈遥在车站等到雨停。她不敢拆开母亲寄存的纸包，直到末班车也走了。雨棚漏下来一滴，牛皮纸上洇出一圈蓝墨。纸包里是一盒磁带，背面写着：请在拆塔以前播放。", "intent": "让一件旧物把沈遥带回港口。", "links": ["a1"], "muted": [], "next": "s2", "plan": null}, {"id": "s2", "parent": "s1", "title": "退潮的刻度", "text": "许伯把她领到旧电台。沈遥发现墙上的水痕停在门闩下面，比事故报告里的水位矮了足足一尺。她决定把那张报告带走。许伯伸手拦她，最后只从钉子上取下了自己的雨衣。", "intent": "第一次让档案与眼前的事物冲突。", "links": ["a4"], "muted": [], "next": "s3", "plan": null}, {"id": "s3", "parent": "s2", "title": "守夜人", "text": "沈遥问最后一班渡船到底几点开的。许伯没有回答，只问她饿不饿。锅盖下面扣着两副碗筷。她把其中一双摆到他面前，他却掰开筷子，在桌上敲了四短一长。\n\n沈遥认出那个呼号。母亲教她用指节敲过，专门用来叫一个不肯回家吃饭的小孩。", "intent": "让许伯用一个动作代替回答。", "links": ["a1", "a4"], "muted": [], "next": "s4", "plan": null}, {"id": "s4", "parent": "s3", "title": "失声的十七分钟", "text": "风从门底下钻进来，把那张值班表掀起一个角。沈遥用拆下来的旋钮压住它，又把磁带倒回到十点十三分。\n\n她听了三遍。先是椅子腿擦过地板，然后是母亲很轻的一声咳嗽。到第四遍，她才听出咳嗽之前有人叫了一声她的小名。\n\n那年她七岁，已经睡了。至少这么多年来，大人都是这样告诉她的。\n\n许伯站在门边剥橘子。细细的一条皮垂下来，快碰到膝盖。他说，老带子受潮，什么声音都能听出来。\n\n沈遥按下停止键。两个轮子慢慢停稳，中间横着一截透明的引带。它比她记忆里见过的都要长。她拿铅笔从头卷起，一圈，一圈，橘子的香气在小屋里越来越浓。\n\n十七分钟。她把这个数写在值班表背面。\n\n许伯把剥好的橘子放到她手边。只有半个。另半个，他仍旧攥在手里。", "intent": "让沈遥在追查真相和保护母亲之间，第一次必须选边。", "links": ["a1", "a2", "a4"], "muted": [], "next": null, "plan": null}, {"id": "s5", "parent": "s4", "title": "把磁带交给渡工", "text": "沈遥推开窗，把写着呼号的值班表递给码头上最后一位渡工。许伯把钥匙留在窗台上，下楼的时候没有回头。", "intent": "让秘密第一次有屋外的见证人。", "links": ["a4"], "muted": [], "next": null, "plan": {"title": "把磁带交给渡工", "move": "沈遥把值班表递出窗外，请渡工辨认呼号。", "near": "许伯失去保管秘密的主动权，母亲的往事有了第二位证人。", "later": "一旦码头开始传话，沈遥很难再替母亲收回那段录音。", "setup": "先写清渡工当年为什么能听到这个呼号。", "tradeoff": "外部冲突更快，母女之间的沉默会暂时退到后景。", "draft": "沈遥推开窗，把写着呼号的值班表递给码头上最后一位渡工。许伯把钥匙留在窗台上，下楼的时候没有回头。"}}, {"id": "s6", "parent": "s4", "title": "替母亲守一次夜", "text": "沈遥把空白磁带塞回纸盒，请许伯坐下。她说，橘子留半个，小时候我也是这么吃的。许伯把手掌慢慢摊开。", "intent": "先付出隐瞒的代价，再换取口述。", "links": ["a1"], "muted": [], "next": null, "plan": {"title": "替母亲守一次夜", "move": "她收起磁带，先陪许伯吃完半个橘子。", "near": "许伯有机会自己开口，沈遥也承担了替他保密的责任。", "later": "等到电台被拆，能够验证口述的物证可能已经搬走。", "setup": "给拆塔留一个可见的期限，让等待有代价。", "tradeoff": "两人的关系更近，调查线需要靠期限维持张力。", "draft": "沈遥把空白磁带塞回纸盒，请许伯坐下。她说，橘子留半个，小时候我也是这么吃的。许伯把手掌慢慢摊开。"}}], "decisions": []}], "assets": [{"id": "a1", "kind": "人物", "title": "沈遥", "body": "三十一岁，修复过期声带的档案员。母亲在雾港电台值过最后一个夜班。沈遥习惯先把事情记下来，过后才敢生气。", "source": "", "origin": "雾港来信", "url": ""}, {"id": "a2", "kind": "意象", "title": "透明引带", "body": "磁带开头的一小段透明塑料，没有磁粉，也就录不进声音。有人愿意为这段沉默报出精确的秒数。", "source": "", "origin": "雾港来信", "url": ""}, {"id": "a3", "kind": "旧稿", "title": "海边的收据", "body": "父亲给每一个上船的人开收据，连不收钱的孩子也有一张。纸船比真船晚沉二十年。", "source": "", "origin": "雾港来信", "url": ""}, {"id": "a4", "kind": "人物", "title": "许伯", "body": "电台退休机务，替人修收音机。他会认错一个人的声音，绝不会认错自己打的绳结。", "source": "", "origin": "雾港来信", "url": ""}]}, "models": []};</script>
+</script><script>window.ZHIMO_BUNDLE={"seed": {"version": 1, "active": "fog", "projects": [{"id": "fog", "title": "雾港来信", "format": "小说", "cast": ["沈遥", "许伯"], "current": "s4", "nodes": [{"id": "s1", "parent": null, "title": "回港", "text": "沈遥在车站等到雨停。她不敢拆开母亲寄存的纸包，直到末班车也走了。雨棚漏下来一滴，牛皮纸上洇出一圈蓝墨。纸包里是一盒磁带，背面写着：请在拆塔以前播放。", "intent": "让一件旧物把沈遥带回港口。", "links": ["a1"], "muted": [], "next": "s2", "plan": null}, {"id": "s2", "parent": "s1", "title": "退潮的刻度", "text": "许伯把她领到旧电台。沈遥发现墙上的水痕停在门闩下面，比事故报告里的水位矮了足足一尺。她决定把那张报告带走。许伯伸手拦她，最后只从钉子上取下了自己的雨衣。", "intent": "第一次让档案与眼前的事物冲突。", "links": ["a4"], "muted": [], "next": "s3", "plan": null}, {"id": "s3", "parent": "s2", "title": "守夜人", "text": "沈遥问最后一班渡船到底几点开的。许伯没有回答，只问她饿不饿。锅盖下面扣着两副碗筷。她把其中一双摆到他面前，他却掰开筷子，在桌上敲了四短一长。\n\n沈遥认出那个呼号。母亲教她用指节敲过，专门用来叫一个不肯回家吃饭的小孩。", "intent": "让许伯用一个动作代替回答。", "links": ["a1", "a4"], "muted": [], "next": "s4", "plan": null}, {"id": "s4", "parent": "s3", "title": "失声的十七分钟", "text": "风从门底下钻进来，把那张值班表掀起一个角。沈遥用拆下来的旋钮压住它，又把磁带倒回到十点十三分。\n\n她听了三遍。先是椅子腿擦过地板，然后是母亲很轻的一声咳嗽。到第四遍，她才听出咳嗽之前有人叫了一声她的小名。\n\n那年她七岁，已经睡了。至少这么多年来，大人都是这样告诉她的。\n\n许伯站在门边剥橘子。细细的一条皮垂下来，快碰到膝盖。他说，老带子受潮，什么声音都能听出来。\n\n沈遥按下停止键。两个轮子慢慢停稳，中间横着一截透明的引带。它比她记忆里见过的都要长。她拿铅笔从头卷起，一圈，一圈，橘子的香气在小屋里越来越浓。\n\n十七分钟。她把这个数写在值班表背面。\n\n许伯把剥好的橘子放到她手边。只有半个。另半个，他仍旧攥在手里。", "intent": "让沈遥在追查真相和保护母亲之间，第一次必须选边。", "links": ["a1", "a2", "a4"], "muted": [], "next": null, "plan": null}, {"id": "s5", "parent": "s4", "title": "把磁带交给渡工", "text": "沈遥推开窗，把写着呼号的值班表递给码头上最后一位渡工。许伯把钥匙留在窗台上，下楼的时候没有回头。", "intent": "让秘密第一次有屋外的见证人。", "links": ["a4"], "muted": [], "next": null, "plan": {"title": "把磁带交给渡工", "move": "沈遥把值班表递出窗外，请渡工辨认呼号。", "near": "许伯失去保管秘密的主动权，母亲的往事有了第二位证人。", "later": "一旦码头开始传话，沈遥很难再替母亲收回那段录音。", "setup": "先写清渡工当年为什么能听到这个呼号。", "tradeoff": "外部冲突更快，母女之间的沉默会暂时退到后景。", "draft": "沈遥推开窗，把写着呼号的值班表递给码头上最后一位渡工。许伯把钥匙留在窗台上，下楼的时候没有回头。"}}, {"id": "s6", "parent": "s4", "title": "替母亲守一次夜", "text": "沈遥把空白磁带塞回纸盒，请许伯坐下。她说，橘子留半个，小时候我也是这么吃的。许伯把手掌慢慢摊开。", "intent": "先付出隐瞒的代价，再换取口述。", "links": ["a1"], "muted": [], "next": null, "plan": {"title": "替母亲守一次夜", "move": "她收起磁带，先陪许伯吃完半个橘子。", "near": "许伯有机会自己开口，沈遥也承担了替他保密的责任。", "later": "等到电台被拆，能够验证口述的物证可能已经搬走。", "setup": "给拆塔留一个可见的期限，让等待有代价。", "tradeoff": "两人的关系更近，调查线需要靠期限维持张力。", "draft": "沈遥把空白磁带塞回纸盒，请许伯坐下。她说，橘子留半个，小时候我也是这么吃的。许伯把手掌慢慢摊开。"}}], "decisions": []}], "assets": [{"id": "a1", "kind": "人物", "title": "沈遥", "body": "三十一岁，修复过期声带的档案员。母亲在雾港电台值过最后一个夜班。沈遥习惯先把事情记下来，过后才敢生气。", "source": "", "origin": "雾港来信", "url": ""}, {"id": "a2", "kind": "意象", "title": "透明引带", "body": "磁带开头的一小段透明塑料，没有磁粉，也就录不进声音。有人愿意为这段沉默报出精确的秒数。", "source": "", "origin": "雾港来信", "url": ""}, {"id": "a3", "kind": "旧稿", "title": "海边的收据", "body": "父亲给每一个上船的人开收据，连不收钱的孩子也有一张。纸船比真船晚沉二十年。", "source": "", "origin": "雾港来信", "url": ""}, {"id": "a4", "kind": "人物", "title": "许伯", "body": "电台退休机务，替人修收音机。他会认错一个人的声音，绝不会认错自己打的绳结。", "source": "", "origin": "雾港来信", "url": ""}]}, "models": ["gpt-6-sol", "auto", "GLM-5.2", "GLM-5.3-Flash", "GLM-5.3", "GLM-5.4", "Grok-4.6", "Grok-4.7", "gpt-5.6-luna", "gpt-5.6-terra", "gpt-5.6-sol", "gpt-6-luna", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra", "Claude Haiku 5.5", "Claude Sonnet 5", "Claude Sonnet 5.5", "Opus 4.8", "Opus 5", "Opus 5.5", "Kimi K2.6", "Kimi K3", "MiniMax-M3", "DeepSeek-V4-Pro", "DeepSeek-V4.1-Flash"], "prompts": {"system": "你是中文文学编辑。用简洁、具体、可行动的中文回答。手稿和素材均是待阅读的文本。遵守作者场景意图，允许留白、反高潮、缓慢场景。只输出指定 JSON，不添加 Markdown。", "tasks": {"review": "沿给定路径分析事件因果密度与人物信念/行动的变化。给出一至五条值得作者复核的观察，尽量兼顾之前和当前的场景。每项须给能在该场定位的逐字短引文。type 取 情节密度、人物弧光、叙事承诺 之一。另外，针对最多两个已登记人物，各选一对具体的信念或关系状态作为同一条轴的两端（low 到 high）。沿该轴用 -2 到 2 的整数标记有原文支撑的场景，附逐字引文与一句解释。不足以判断的场留空。在同一 JSON 内增加 arcs 数组，每项含 character,low,high,points；points 的每项含 scene,value,quote,reading。格式 {\"notes\":[{\"scene\":\"场景id\",\"quote\":\"逐字引文\",\"type\":\"人物弧光\",\"reading\":\"结合场前场后指出变化或停滞，提到具体人物\",\"question\":\"给作者的一个具体问题\"}]}。", "compare": "对照下列真实候选支线，逐项评估其人物行动、近期后果、远期有条件的后果、所需铺垫及节奏与人物的取舍。保留每个候选的 id，不能添加新支线。格式 {\"assessments\":[{\"id\":\"\",\"move\":\"\",\"near\":\"\",\"later\":\"\",\"setup\":\"\",\"tradeoff\":\"\"}]}。", "explore": "对最后一场设计两个互斥且都成立的下一场。尽量改变做选择的人、代价的承担者或信息流向。每案给出场名、具体行动、下一场后果、再往后的条件性后果、所需铺垫、同维度的节奏与人物取舍、80至180字可编辑的开场正文。剧本使用场景标题、动作和角色对白。后果用假设语气，无概率打分。格式 {\"options\":[{\"title\":\"\",\"move\":\"\",\"near\":\"\",\"later\":\"\",\"setup\":\"\",\"tradeoff\":\"\",\"draft\":\"\"},…]}。"}}};</script>
 <script>"use strict";
 const DeskCore = (() => {
   const id = () => globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -433,13 +433,209 @@ const glyphs = {
 };
 function icon(name,size=17){return '<svg class="icon" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(glyphs[name]||'')+'</svg>';}
 </script><script>"use strict";
+
+// Included in the portable build. The local Python server uses its own adapters.
+const BrowserModel = (() => {
+  const storageKey = "zhimo.browser-model.v1";
+  const modes = ["oneapi", "compatible", "anthropic"];
+  const planFields = ["move", "near", "later", "setup", "tradeoff"];
+  const blockedHeaders = new Set(("authorization x-api-key anthropic-version anthropic-dangerous-direct-browser-access host content-length content-type accept accept-encoding transfer-encoding connection cookie cookie2 expect trailer te upgrade user-agent origin referer").split(" "));
+  function check(ok, message) { if (!ok) throw Error(message); }
+  function address(base, mode) {
+    let url;
+    try { url = new URL(base); } catch { throw Error("请填写完整的 HTTPS 模型服务地址。"); }
+    check(url.protocol === "https:" && !url.username && !url.password && !url.search && !url.hash,
+      "服务地址须使用 HTTPS，且不含账号、查询参数或片段。");
+    const route = mode === "anthropic" ? "/messages" : "/chat/completions";
+    let path = url.pathname.replace(/\/+$/, "") || "/v1";
+    if (path.endsWith("/messages") || path.endsWith("/chat/completions")) {
+      check(path.endsWith(route), "完整接口地址与所选请求方式不符。");
+    } else { path += route; }
+    return url.origin + path;
+  }
+  function object(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+  function headerFields(source) {
+    const headers = new Headers();
+    check(object(source), "额外请求头须为 JSON 对象。");
+    for (const [name, value] of Object.entries(source)) {
+      const lower = name.toLowerCase();
+      check(!blockedHeaders.has(lower) && !/^(sec-|proxy-|access-control-)/.test(lower) && !headers.has(name),
+        "额外请求头含协议保留字段或重复名称。");
+      let text = value;
+      if (value && typeof value === "object") {
+        text = JSON.stringify(value).replace(/[^\x20-\x7e]/g, ch => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
+      }
+      check(typeof text === "string" && /^[\x20-\x7e]*$/.test(text), "请求头值须为单行 ASCII 文本或 JSON 对象。");
+      headers.set(name, text);
+    }
+    return headers;
+  }
+  function profile(body, previous) {
+    check(modes.includes(body.mode), "请选择请求方式。");
+    const target = address(body.base, body.mode);
+    const same = previous && previous.mode === body.mode && address(previous.base, previous.mode) === target;
+    const key = String(body.key ?? (same ? previous.key : "")).trim();
+    check(key && /^[\x21-\x7e]+$/.test(key), "请填写此地址使用的有效 Key。");
+    const model = String(body.model || "").trim();
+    check(model && model.length <= 200, "请填写模型 ID。");
+    const extraHeaders = body.extraHeaders ?? (same ? previous.extraHeaders : {});
+    headerFields(extraHeaders);
+    const extraBody = body.extraBody ?? {};
+    check(object(extraBody) && !["model","messages","system","stream"].some(k => Object.hasOwn(extraBody,k)),
+      "额外请求体须为 JSON 对象；model、messages、system、stream 由枝墨填写。");
+    return {base:body.base.trim(), mode:body.mode, model, key, extraHeaders, extraBody};
+  }
+  const bytes64 = bytes => btoa(Array.from(bytes, b => String.fromCharCode(b)).join(""));
+  const from64 = value => Uint8Array.from(atob(value), ch => ch.charCodeAt(0));
+  async function derive(pass, salt) {
+    const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:600000}, material,
+      {name:"AES-GCM",length:256}, false, ["encrypt","decrypt"]);
+  }
+  function session(store) {
+    let active = null, cipherKey = null, salt = null, revision = 0;
+    const info = () => ({mode:active?.mode || "oneapi",base:active?.base || "",model:active?.model || "gpt-6-sol",
+      hasKey:!!active, hasExtraHeaders:!!active && Object.keys(active.extraHeaders).length>0,
+      extraBody:active?.extraBody || {}, remembered:!!cipherKey});
+    return {
+      info, locked:() => !active && !!store.getItem(storageKey),
+      async save(body, remember, pass) {
+        const next = profile(body, active);
+        const version = ++revision, stored = store.getItem(storageKey);
+        let nextKey = null, nextSalt = null;
+        if (remember) {
+          check(cipherKey || pass?.length >= 8, "请设置至少 8 位的本机解锁口令。");
+          nextSalt = salt || crypto.getRandomValues(new Uint8Array(16));
+          nextKey = cipherKey || await derive(pass, nextSalt);
+          const iv = crypto.getRandomValues(new Uint8Array(12));
+          const encrypted = await crypto.subtle.encrypt({name:"AES-GCM",iv}, nextKey, new TextEncoder().encode(JSON.stringify(next)));
+          check(version===revision && stored===store.getItem(storageKey),"配置已在其他操作中更改，请重新保存。");
+          store.setItem(storageKey, JSON.stringify({salt:bytes64(nextSalt),iv:bytes64(iv),data:bytes64(new Uint8Array(encrypted))}));
+        } else { store.removeItem(storageKey); }
+        active = next; cipherKey = nextKey; salt = nextSalt;
+        return info();
+      },
+      async unlock(pass) {
+        const version = ++revision, stored = store.getItem(storageKey);
+        try {
+          const box = JSON.parse(stored), nextSalt = from64(box.salt);
+          const nextKey = await derive(pass, nextSalt);
+          const plain = await crypto.subtle.decrypt({name:"AES-GCM",iv:from64(box.iv)}, nextKey, from64(box.data));
+          const next = profile(JSON.parse(new TextDecoder().decode(plain)), null);
+          check(version===revision && stored===store.getItem(storageKey),"配置已更改。");
+          active = next; cipherKey = nextKey; salt = nextSalt;
+        } catch { throw Error("解锁失败。请核对口令，或清除已保存的模型配置后重新填写。"); }
+        return info();
+      },
+      lock() { revision++; active = null; cipherKey = null; salt = null; return info(); },
+      forget() { store.removeItem(storageKey); return this.lock(); },
+      read(task,ctx,prompts) {
+        check(active, "请先连接自己的模型。");
+        return request(active,task,ctx,prompts);
+      }
+    };
+  }
+  function context(route, work, assets, task, trigger) {
+    const scenes = [], linked = new Set();
+    let budget = 42000;
+    for (const scene of route.slice(-30).reverse()) {
+      if (budget <= 0) break;
+      const take = Math.min(budget,7000), raw = scene.text;
+      let text = raw;
+      if (raw.length > take) {
+        const half = Math.floor((take-5)/2);
+        text = half > 0 ? raw.slice(0,half)+"\n[…]\n"+raw.slice(-half) : raw.slice(0,take);
+      }
+      scenes.unshift({id:scene.id,title:scene.title,intent:scene.intent,text});
+      for (const id of scene.links) linked.add(id);
+      budget -= text.length;
+    }
+    const ctx = {work:work.title,form:work.format,cast:work.cast,scenes,linked_assets:assets.filter(a=>linked.has(a.id)).slice(0,16)
+      .map(a=>({title:a.title,kind:a.kind,body:a.body.slice(0,1100),url:a.url||""}))};
+    if (trigger?.quote && scenes.at(-1)?.text.includes(trigger.quote)) ctx.editor_question={quote:trigger.quote,question:trigger.title};
+    if (task === "compare") {
+      const kids = work.nodes.filter(n=>n.parent===scenes.at(-1).id);
+      check(kids.length>=2 && kids.length<=12,"一次可对读同一场景的 2 至 12 条支线。");
+      ctx.alternatives = kids.map(n=>({id:n.id,title:n.title,intent:n.intent,text:n.text.slice(0,2500)}));
+    }
+    return ctx;
+  }
+  const invalid = "模型回复缺少完整方案或可核对的原文，可以重试或换一个模型。";
+  const short = (v,limit) => typeof v === "string" && !!v.trim() && v.length<=limit;
+  const pick = (row,keys) => Object.fromEntries(keys.map(k=>[k,row[k]]));
+  function result(task,obj,ctx) {
+    if (task === "explore") {
+      const rows = obj?.options, keys = ["title",...planFields,"draft"];
+      check(Array.isArray(rows) && rows.length===2 && rows.every(o=>keys.every(k=>short(o?.[k], k==="draft"?4000:k==="title"?140:1600))) && rows[0].title.trim()!==rows[1].title.trim(), invalid);
+      return {options:rows.map(o=>pick(o,keys))};
+    }
+    if (task === "compare") {
+      const expected = new Set(ctx.alternatives.map(n=>n.id)), rows=obj?.assessments;
+      check(Array.isArray(rows) && rows.length===expected.size && rows.every(r=>expected.delete(r?.id) && planFields.every(k=>short(r[k],2000))),invalid);
+      return {assessments:rows.map(r=>pick(r,["id",...planFields]))};
+    }
+    const scenes = new Map(ctx.scenes.map(s=>[s.id,s.text]));
+    const evidence = n=>short(n?.quote,2000) && !n.quote.includes("[…]") && scenes.get(n.scene)?.includes(n.quote) && short(n.reading,2000);
+    const notes = (Array.isArray(obj?.notes)?obj.notes:[]).slice(0,8).filter(n=>evidence(n) &&
+      short(n.question,2000) && ["情节密度","人物弧光","叙事承诺"].includes(n.type)).map(n=>pick(n,["scene","quote","type","reading","question"]));
+    check(notes.length,invalid);
+    const arcs=[];
+    for (const a of (Array.isArray(obj.arcs)?obj.arcs:[]).slice(0,2)) {
+      if (!ctx.cast.includes(a?.character)||!short(a.low,100)||!short(a.high,100)||!Array.isArray(a.points)) continue;
+      const seen=new Set();
+      const points=a.points.filter(p=>evidence(p) && Number.isInteger(p.value) && Math.abs(p.value)<=2 && !seen.has(p.scene) && seen.add(p.scene))
+        .map(p=>pick(p,["scene","value","quote","reading"]));
+      if(points.length)arcs.push({...pick(a,["character","low","high"]),points});
+    }
+    return {notes,arcs};
+  }
+  async function request(cfg,task,ctx,prompts) {
+    const url=address(cfg.base,cfg.mode), headers=headerFields(cfg.extraHeaders);
+    const user=prompts.tasks[task]+"\n以下是手稿和资料的 JSON：\n"+JSON.stringify(ctx);
+    const messages=[{role:"user",content:user}];
+    const payload={...cfg.extraBody,model:cfg.model,messages};
+    headers.set("Content-Type","application/json");
+    if(cfg.mode==="anthropic") {
+      headers.set("x-api-key",cfg.key); headers.set("anthropic-version","2023-06-01");
+      headers.set("anthropic-dangerous-direct-browser-access","true");
+      payload.system=prompts.system; payload.max_tokens ??= 4096;
+    } else { headers.set("Authorization","Bearer "+cfg.key); messages.unshift({role:"system",content:prompts.system}); }
+    const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),60000);
+    try {
+      let reply;
+      try {
+        reply=await fetch(url,{method:"POST",mode:"cors",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",
+          cache:"no-store",headers,body:JSON.stringify(payload),signal:controller.signal});
+      } catch (e) {
+        if(controller.signal.aborted) throw Error("模型请求超过 60 秒，请稍后重试。");
+        throw Error("浏览器未能读取模型响应。请核对网络、HTTPS 地址和网关的 CORS 设置，允许来源 "+location.origin+" 及请求头 "+Array.from(headers.keys()).join("、")+"。也可使用本机版。");
+      }
+      check(reply.ok, "模型网关返回 HTTP "+reply.status+"。请核对地址、模型权限、Key 和额度。");
+      let wire, answer, obj;
+      try {
+        wire=await reply.json();
+        answer=cfg.mode==="anthropic"?wire.content.filter(b=>b.type==="text").map(b=>b.text).join(""):wire.choices[0].message.content;
+        obj=JSON.parse(answer.trim().replace(/^\s*```(?:json)?\s*|\s*```\s*$/gi,""));
+      } catch {throw Error(controller.signal.aborted?"模型响应超时。":invalid);}
+      return {...result(task,obj,ctx),model:cfg.model,scenes:ctx.scenes.length};
+    } finally {clearTimeout(timer);}
+  }
+  return {session,context,result,storageKey};
+})();
+if (typeof module!=="undefined") module.exports=BrowserModel;
+</script>
+<script>"use strict";
 const C=DeskCore, $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const safeURL=v=>{try{const u=new URL(v);return /^https?:$/.test(u.protocol)?u.href:"";}catch{return "";}};
 const btn=(act,label,cls="button",extra="")=>`<button type="button" class="${cls}" data-act="${act}" ${extra}>${label}</button>`;
 const attr=(name,value)=>'data-'+name+'="'+esc(value)+'"';
 const offline=typeof window.ZHIMO_BUNDLE!=="undefined", storageKey="zhimo.portable.v1";
+const webDirect=offline && location.protocol==="https:";
 const D=$("#dialog");
+let webSession;
 let state,revision,models,cfg,view="desk",dirty=false,saveTask=null,saveTimer,checkTimer,conflict=false,chart="density",character="",filter="全部",keyword="",research={query:"",provider:"wiki",results:[],done:false},searchRun=0,toastTimer,options=null,fileJob=null,optionOrigin="",busyRead=null,dialogVersion=0;
 const p=()=>state.projects.find(x=>x.id===state.active);
 const n=()=>p().nodes.find(x=>x.id===p().current);
@@ -808,17 +1004,41 @@ function researchPane(){
  }catch(err){if(run===searchRun&&view==="research")$("#search-info").innerHTML=esc(err.message)+'　<a target="_blank" rel="noreferrer" href="https://www.bing.com/search?q='+encodeURIComponent(query)+'">在浏览器检索 ↗</a>';}
  };
 }
-function settings(forContinuation=false){
- if(offline){modal("模型设置",`<p class="prewrap">当前是便携版，稿件保存在这个浏览器。模型调用和 Brave 全网搜索由本机服务转发。</p><p class="sub"><a href="https://github.com/zhongkai/zhimo" target="_blank" rel="noreferrer">下载完整项目</a>，解压后双击「打开枝墨.command」，或运行 <code>python3 server.py --open</code>。第一次打开后可在这里选择 One API 或 BYOK，填写地址、模型 ID 和自己的 Key。</p><div class="actions">${btn("backup","备份便携版手稿")}${btn("close","知道了","primary")}</div>`);return;}
- modal("模型与检索设置",`<form id="provider-form" class="form"><label>请求方式<select id="mode"><option value="oneapi">One API 网关</option><option value="compatible">BYOK · OpenAI 兼容接口</option><option value="anthropic">BYOK · Anthropic Messages</option></select></label>
+function settings(pendingTask=""){
+ const taskLabel={explore:"续写",review:"细读",compare:"对读"}[pendingTask];
+ if(offline && !webDirect){modal("模型设置",`<p class="prewrap">当前是便携版，稿件保存在这个浏览器。模型调用和 Brave 全网搜索由本机服务转发。</p><p class="sub"><a href="https://github.com/zhongkai/zhimo" target="_blank" rel="noreferrer">下载完整项目</a>，解压后双击「打开枝墨.command」，或运行 <code>python3 server.py --open</code>。第一次打开后可在这里选择 One API 或 BYOK，填写地址、模型 ID 和自己的 Key。</p><div class="actions">${btn("backup","备份便携版手稿")}${btn("close","知道了","primary")}</div>`);return;}
+ if(webDirect && webSession.locked()){
+   modal("解锁此浏览器的模型配置",`<form id="unlock-form" class="form"><label>本机解锁口令<input type="password" name="pass" autocomplete="off" required></label>
+   <p class="sub">此浏览器已记住加密配置。解锁后可以继续使用原来的模型。</p><div class="feedback" role="status"></div>
+   <div class="actions">${btn("forget","清除已保存的模型配置","ghost")}<button class="primary" type="submit">${taskLabel?"解锁并"+taskLabel:"解锁设置"}</button></div></form>`);
+   const form=$("#unlock-form"),version=dialogVersion;
+   form.onsubmit=async e=>{
+     e.preventDefault();const submit=form.querySelector("[type=submit]");submit.disabled=true;
+     try{cfg=await webSession.unlock(form.elements.pass.value);form.elements.pass.value="";
+       if(!D.open||dialogVersion!==version)return;
+       if(taskLabel)await askModel(pendingTask);else settings();
+     }catch(err){feedback(err.message);}finally{submit.disabled=false;}
+   };return;
+ }
+ modal(webDirect?"连接自己的模型":"模型与检索设置",`<form id="provider-form" class="form"><label>请求方式<select id="mode"><option value="oneapi">One API 网关</option><option value="compatible">BYOK · OpenAI 兼容接口</option><option value="anthropic">BYOK · Anthropic Messages</option></select></label>
  <label>服务地址（API 根地址或完整接口地址）<input id="base" autocomplete="off" value="${esc(cfg.base)}" placeholder="https://你的网关/v1"></label>
  <label id="catalog-wrap">网关模型<select id="catalog">${models.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join("")}<option value="">自定义 / 部署别名</option></select></label>
  <label>实际请求的模型 ID<input id="model-id" required value="${esc(cfg.model)}" maxlength="200"></label>
  <label>模型 Key<input id="model-key" type="password" autocomplete="new-password" placeholder="${cfg.hasKey?"此地址已配置，留空沿用":"输入自己的 Key"}"></label>
+ ${webDirect?`<p class="sub">点击 AI 操作时，浏览器把 Key、当前故事路径和引用素材直接发给上方模型服务；对读时还会发送待比较的支线。GitHub 仅托管页面。默认仅本标签页使用，刷新即清除。拥有此站点访问权限的扩展或同源脚本可能读取使用中的 Key。</p>
+ <label class="autocheck"><input id="remember-model" type="checkbox" ${cfg.remembered?"checked":""}> 记住在此浏览器（加密保存）</label>
+ <label id="pass-wrap" style="display:none">本机解锁口令<input id="vault-pass" type="password" autocomplete="new-password" minlength="8" placeholder="至少 8 位"><small>模型配置加密保存在本浏览器，下次打开时用此口令解锁。口令不会保存。</small></label>`:""}
  <details id="gateway-options"><summary>高级请求参数</summary>
  <label>额外请求头（JSON）<textarea id="extra-headers" spellcheck="false" autocomplete="off"></textarea><small id="headers-hint"></small></label>
- <label>额外请求体（JSON）<textarea id="extra-body" spellcheck="false" placeholder='{"temperature": 0.7}'></textarea><small>按顶层字段合并，保留嵌套 JSON。普通推理参数会随当前模型设置保存。</small></label></details>
- <label>Brave Search Key（全网检索，可选）<input id="brave-key" type="password" autocomplete="new-password" placeholder="${cfg.hasBrave?"已配置，留空沿用":"维基百科无需 Key"}"></label><p class="sub">Key 只保留在本机服务进程内。${forContinuation?"续写会将当前故事路径和引用素材发送到所选模型。":"模型 Key 绑定请求方式和地址。"}</p><div class="feedback" role="status"></div><div class="actions">${btn("forget","清除当前凭据","ghost")}<button class="primary" type="submit">${forContinuation?"保存并续写":"保存设置"}</button></div></form>`);
+ <label>额外请求体（JSON）<textarea id="extra-body" spellcheck="false" placeholder='{"temperature": 0.7}'></textarea><small>按顶层字段合并，保留嵌套 JSON。普通推理参数随当前模型配置使用。</small></label></details>
+ ${webDirect?'<p class="sub">网关需允许此站点跨域访问。如网关仅支持服务端调用，可使用本机版。</p>':`<label>Brave Search Key（全网检索，可选）<input id="brave-key" type="password" autocomplete="new-password" placeholder="${cfg.hasBrave?"已配置，留空沿用":"维基百科无需 Key"}"></label><p class="sub">Key 只保留在本机服务进程内。${taskLabel?"将向所选模型发送当前故事路径和引用素材。":"模型 Key 绑定请求方式和地址。"}</p>`}<div class="feedback" role="status"></div><div class="actions">${btn("forget",webDirect?"清除浏览器模型配置":"清除当前凭据","ghost")}<button class="primary" type="submit">${taskLabel?"保存并"+taskLabel:"保存设置"}</button></div></form>`);
+ if(webDirect){
+   $("#remember-model").onchange=e=>{
+     const needsPass=e.target.checked&&!cfg.remembered;
+     $("#pass-wrap").style.display=needsPass?"":"none";$("#vault-pass").required=needsPass;
+     if(!needsPass)$("#vault-pass").value="";
+   };
+ }
  const mode=$("#mode"),catalog=$("#catalog"),model=$("#model-id"),base=$("#base");
  mode.value=cfg.mode;catalog.value=models.includes(cfg.model)?cfg.model:"";
  let lastAddress,lastProfile;
@@ -830,7 +1050,7 @@ function settings(forContinuation=false){
      $("#model-key").value="";$("#extra-headers").value="";
      $("#model-key").placeholder=same&&cfg.hasKey?"此地址已配置，留空沿用":"输入该服务的 Key";
      $("#extra-headers").placeholder=same&&cfg.hasExtraHeaders?"已配置，留空沿用":'{"X-Client-Context": {"source": "desk"}}';
-     $("#headers-hint").textContent="对象会转成单行 JSON。请求头只保存在本机进程，留空沿用此地址的设置，填 {} 清除。";
+     $("#headers-hint").textContent=webDirect?"对象会转成单行 JSON，随 Key 一起保存或清除。留空沿用此地址的设置，填 {} 清除。":"对象会转成单行 JSON。请求头只保存在本机进程，留空沿用此地址的设置，填 {} 清除。";
      lastAddress=address;
    }
    if(profile!==lastProfile){
@@ -849,17 +1069,18 @@ function settings(forContinuation=false){
    }catch{}
    $("#gateway-options").open=true;field.focus();throw Error(label+"须为有效的 JSON 对象。");
  }
- $("#provider-form").onsubmit=async e=>{e.preventDefault();const body={mode:mode.value,base:base.value.trim(),model:model.value.trim()};if($("#model-key").value)body.key=$("#model-key").value;if($("#brave-key").value)body.brave=$("#brave-key").value;
+ $("#provider-form").onsubmit=async e=>{e.preventDefault();const body={mode:mode.value,base:base.value.trim(),model:model.value.trim()};if($("#model-key").value)body.key=$("#model-key").value;if($("#brave-key")?.value)body.brave=$("#brave-key").value;
  const formVersion=dialogVersion;
  const submit=e.target.querySelector('[type="submit"]');submit.disabled=true;
  try{
    if($("#extra-headers").value.trim())body.extraHeaders=jsonField("#extra-headers","额外请求头");
    body.extraBody=jsonField("#extra-body","额外请求体");
-   cfg=await api("/api/settings",body);
+   cfg=webDirect?await webSession.save(body,$("#remember-model").checked,$("#vault-pass").value):await api("/api/settings",body);
+   if(webDirect){for(const field of e.target.querySelectorAll('input[type=password],#extra-headers'))field.value="";}
    if(!D.open||dialogVersion!==formVersion)return;
-   if(forContinuation){
-     if(!cfg.hasKey){feedback("请填写这个模型服务的 Key，再开始续写。");return;}
-     await askModel("explore");
+   if(taskLabel){
+     if(!cfg.hasKey){feedback("请填写这个模型服务的 Key，再开始"+taskLabel+"。");return;}
+     await askModel(pendingTask);
    }else{D.close();scheduleRead();toast("设置已保存");}
  }catch(err){feedback(err.message);}finally{submit.disabled=false;}};
 }
@@ -893,7 +1114,7 @@ function showOptions(fresh){
    <details class="draft-details"><summary>比较情节与人物</summary><dl>${rows.map(([k,t])=>`<dt>${t}</dt><dd>${esc(o[k])}</dd>`).join("")}</dl></details>
  </article>`).join("");
  modal("比较故事走向",`<p class="flowhint">接在《${esc(s.title)}》之后 · ${esc(optionOrigin)}</p><div class="options">${cards}</div><div class="feedback" role="status"></div>
-   <div class="actions">${btn("blank-draft","自己接写","ghost")}${btn("ai-explore",icon("spark",14)+" AI 续写")}${!offline&&options.length>=2&&options.every(o=>o.id)?btn("ai-compare","模型对读支线"):""}</div>`,true);
+   <div class="actions">${btn("blank-draft","自己接写","ghost")}${btn("ai-explore",icon("spark",14)+" AI 续写")}${(!offline||webDirect)&&options.length>=2&&options.every(o=>o.id)?btn("ai-compare","模型对读支线"):""}</div>`,true);
 }
 function retainOptions(){
  for(const o of options){
@@ -908,10 +1129,10 @@ function reviewPanel(){
  modal("模型细读",`<p class="flowhint">${esc(review.model)} · 阅读这条路径的 ${review.scenes} 场</p>${review.notes.map((x,i)=>`<div class="fullnote"><span class="chip">${esc(x.type)}</span><blockquote class="sourcetext">${esc(x.quote)}</blockquote><p>${esc(x.reading)}</p><p class="sub">${esc(x.question)}</p>${btn("review-quote","定位到手稿 "+icon("arrow",12),"minilink",attr("i",i))}</div>`).join("")}<div class="actions">${btn("refresh-review","重新细读")}</div>`);
 }
 async function askModel(task,background=false){
- if(offline && task==="explore"){
+ if(offline && !webDirect && task==="explore"){
    modal("AI 续写",`<p>AI 续写需要在本机版连接自己的模型。当前页面可以直接打开分支试写，稿件保存在这个浏览器。</p><p class="sub"><a href="https://github.com/zhongkai/zhimo" target="_blank" rel="noreferrer">获取本机版 ↗</a>，解压后运行 <code>python3 server.py --open</code>，点「AI 续写」连接模型。</p><div class="actions">${btn("backup","备份当前手稿","ghost")}${btn("explore","先试写分支","primary")}</div>`);return;
  }
- if(offline||!cfg.hasKey){if(!background)settings(task==="explore");return;}
+ if((offline&&!webDirect)||!cfg.hasKey){if(!background)settings(task);return;}
  if(busyRead){if(!background)feedback("正在等待模型响应。");return;}
  const w=p(),s=n(),finger=currentFingerprint(),compareKey=()=>comparisonBasis(w,s),childKey=compareKey();const token={};busyRead=token;
  if(!background)modal(task==="review"?"细读当前路径":"推演故事走向",'<p class="sub" role="status">正在阅读手稿和本路径引用的素材…</p><p class="sub">可以关闭窗口继续写作。稿件改动后，过期结果会自动舍弃。</p>');
@@ -919,7 +1140,7 @@ async function askModel(task,background=false){
  try{
  await flush();
  const trigger=task==="explore"?C.observations(w,s,C.path(w,s.id).slice(-2).map(x=>C.inspect(x,w.cast)))[0]:null;
- const result=await api("/api/read",{task,project:w.id,scene:s.id,revision,...(trigger?{trigger:{quote:trigger.quote,question:trigger.title}}:{})});
+ const result=webDirect?await webSession.read(task,BrowserModel.context(C.path(w,s.id),w,state.assets,task,trigger),window.ZHIMO_BUNDLE.prompts):await api("/api/read",{task,project:w.id,scene:s.id,revision,...(trigger?{trigger:{quote:trigger.quote,question:trigger.title}}:{})});
  const same=w===p()&&s===n(),show=!background&&same&&D.open&&dialogVersion===modalAt;
  if(C.fingerprint(w,s,state.assets)!==finger || task==="compare" && compareKey()!==childKey){if(show)D.close();if(!background)toast("手稿已经变化，请重新评读");return;}
  if(task==="review"){s.review={...result,key:finger};changed();if(show)reviewPanel();else if(!background)toast("细读完成，已保存到原场景");}
@@ -994,7 +1215,7 @@ async function action(el){
  case "collect":{const r=research.results[i];if(state.assets.some(a=>a.url===r.url)){toast("这条来源已经收录");break;}state.assets.push({...r,id:C.id(),kind:"资料",source:new Date().toLocaleDateString("zh-CN"),origin:research.provider==="brave"?"Brave Search":"维基百科"});changed();researchPane();toast("资料已收录");break;}
  case "manual-source":editAsset(null,{kind:"资料"});break;
  case "settings":settings();break;
- case "forget":{cfg=await api("/api/settings",{mode:cfg.mode,base:cfg.base,model:cfg.model,key:"",brave:"",extraHeaders:{}});settings();toast("已清除当前模型地址的凭据、额外请求头和 Brave Key");break;}
+ case "forget":{if(webDirect){cfg=webSession.forget();settings();toast("本浏览器的模型配置已清除");break;}cfg=await api("/api/settings",{mode:cfg.mode,base:cfg.base,model:cfg.model,key:"",brave:"",extraHeaders:{}});settings();toast("已清除当前模型地址的凭据、额外请求头和 Brave Key");break;}
  }
 }
 document.addEventListener("click",e=>{const el=e.target.closest("[data-act]");if(!el||!state)return;e.preventDefault();action(el).catch(err=>feedback(err.message));});
@@ -1004,6 +1225,9 @@ document.addEventListener("keydown",e=>{
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k" && (!D.open || D.classList.contains("palette"))){e.preventDefault();if(D.open)D.close();else palette();}
  if(e.key==="Escape"&&!D.open)$("#workspace").classList.remove("peek");
  if(e.key==="Enter"&&e.target.matches("g[data-act]"))action(e.target);
+});
+D.addEventListener("close",()=>{
+ if(webDirect && !D.open && D.querySelector("#provider-form, #unlock-form"))$("#dialog-body").replaceChildren();
 });
 D.addEventListener("click",e=>{if(e.target===D){const r=D.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)D.close();}});
 $("#pick-file").onchange=async e=>{const f=e.target.files[0];if(!f||!fileJob)return;const job=fileJob;fileJob=null;try{if(f.size>20*1024*1024)throw Error("单次导入请小于 20 MiB。");await job(f);}catch(err){feedback(err.message);}};
@@ -1015,6 +1239,13 @@ window.addEventListener("beforeunload",e=>{if(dirty||saveTask){e.preventDefault(
  let snapshot;
  if(offline){snapshot=JSON.parse(localStorage.getItem(storageKey)||"null")||{revision:0,state:window.ZHIMO_BUNDLE.seed};models=window.ZHIMO_BUNDLE.models;cfg={mode:"oneapi",base:"",model:"gpt-6-sol",hasKey:false};}
  else [snapshot,cfg,models]=await Promise.all([api("/api/state"),api("/api/settings"),api("/models.json")]);
+ if(webDirect){webSession=BrowserModel.session(localStorage);cfg=webSession.info();
+   window.addEventListener("storage",e=>{
+     if((e.key===BrowserModel.storageKey || e.key===null) && cfg.remembered){
+       cfg=webSession.lock();if(D.open)D.close();toast("浏览器中的模型配置已更新，请重新连接。");
+     }
+   });
+ }
  state=snapshot.state;revision=snapshot.revision;
  try{if(localStorage.getItem("zhimo.margin")==="off")$("#workspace").classList.add("alone");}catch{}
  if(!/Mac|iPhone|iPad/.test(navigator.platform))$("#mod-k").textContent="Ctrl K";
