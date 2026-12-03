@@ -40,3 +40,38 @@ test('offline proposals preserve text and give alternative consequences',()=>{
  const p=seed().projects[0],before=JSON.stringify(p),opts=C.suggestions(p,p.nodes[3]);
  assert.equal(opts.length,2);assert.notEqual(opts[0].later,opts[1].later);assert.equal(JSON.stringify(p),before);
 });
+
+test('a fork at any UTF-16 caret preserves the original manuscript, export and descendants',()=>{
+ for(const cut of [-1,0,1,3,4]){
+   const p=seed().projects[0], fork=p.nodes[2];
+   fork.text='岸😀上。';
+   const before=C.manuscript(C.mainline(p)).text, exported=C.exportText(p);
+   const oldNext=fork.next, previous=C.path(p,fork.id), at=C.manuscript(previous).spans.at(-1).body+cut;
+   const tail=C.splitAt(p,fork,cut);
+   assert.equal(tail.next,oldNext);
+   assert.equal(p.nodes.find(x=>x.id===oldNext).parent,tail.id);
+   assert.equal(C.exportText(p),exported);
+   assert.equal(C.manuscript(C.mainline(p)).text,before);
+   const draft=C.scene('另一版',fork.id,'别的回答。');draft.inline=true;draft.flowJoin='';p.nodes.push(draft);
+   C.adopt(p,draft.id,'保留沉默');
+   assert.equal(C.manuscript(C.mainline(p)).text,before.slice(0,at)+draft.text);
+   assert.equal(C.path(p,'s5').includes(tail),true);
+   C.adopt(p,tail.id,'回到原稿');assert.equal(C.exportText(p),exported);
+ }
+});
+test('ordinary returns mark paragraphs without creating story nodes or altering Markdown and Fountain',()=>{
+ for(const [format,heading,body] of [['小说','# ','## 回港\n甲😀。\n\n \n乙。\n'],['剧本','Title: ','INT. PORT - NIGHT\n\nLIN\nWait.']]){
+   const work=C.importManuscript('潮',format,body);
+   assert.equal(work.nodes.length,1);assert.equal(work.nodes[0].text,body);
+   const rows=C.paragraphs(body);for(const row of rows)assert.equal(body.slice(row.from,row.to),row.text);
+   if(format==='小说')assert.deepEqual(rows.map(x=>x.text),['## 回港','甲😀。','乙。','']);
+   assert.equal(C.exportText(work),heading+'潮\n\n'+body);
+   const again=C.importManuscript('潮',format,C.exportText(work));assert.equal(again.nodes[0].text,body);
+   assert.equal(C.splitAt(work,work.nodes[0],body.length),null);
+ }
+});
+test('a read at the caret ignores changes in the following text',()=>{
+ const {projects:[p],assets}=seed(),s=p.nodes[0],key=C.fingerprint(p,s,assets,4);
+ s.text=s.text.slice(0,4)+'完全不同的后文';assert.equal(C.fingerprint(p,s,assets,4),key);
+ s.text='甲'+s.text;assert.notEqual(C.fingerprint(p,s,assets,4),key);
+});

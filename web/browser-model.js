@@ -122,7 +122,7 @@ const BrowserModel = (() => {
         const half = Math.floor((take-5)/2);
         text = half > 0 ? raw.slice(0,half)+"\n[…]\n"+raw.slice(-half) : raw.slice(0,take);
       }
-      scenes.unshift({id:scene.id,title:scene.title,intent:scene.intent,text});
+      scenes.unshift({id:scene.id,title:scene.title,intent:scene.intent,text,join:scene.parent?(scene.flowJoin??"\n\n"):""});
       for (const id of scene.links) linked.add(id);
       budget -= text.length;
     }
@@ -159,7 +159,12 @@ const BrowserModel = (() => {
     for (const a of (Array.isArray(obj.arcs)?obj.arcs:[]).slice(0,2)) {
       if (!ctx.cast.includes(a?.character)||!short(a.low,100)||!short(a.high,100)||!Array.isArray(a.points)) continue;
       const seen=new Set();
-      const points=a.points.filter(p=>evidence(p) && Number.isInteger(p.value) && Math.abs(p.value)<=2 && !seen.has(p.scene) && seen.add(p.scene))
+      const points=a.points.filter(p=>{
+        if(!evidence(p) || !Number.isInteger(p.value) || Math.abs(p.value)>2)return false;
+        const mark=JSON.stringify([p.scene,p.quote]);
+        if(seen.has(mark))return false;
+        seen.add(mark);return true;
+      })
         .map(p=>pick(p,["scene","value","quote","reading"]));
       if(points.length)arcs.push({...pick(a,["character","low","high"]),points});
     }

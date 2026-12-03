@@ -11,18 +11,20 @@
  <span class="slash" aria-hidden="true">/</span>
  <button class="docname" data-act="tree" title="打开手稿目录"><span id="work-label">手稿</span><i data-icon="down"></i></button>
  <div class="head-tools">
- <button data-act="commands" class="command-trigger" aria-label="查找命令或场景" title="查找命令或场景"><i data-icon="search"></i><kbd id="mod-k">⌘ K</kbd></button>
+ <button data-act="commands" class="command-trigger" aria-label="查找命令或书签" title="查找命令或书签"><i data-icon="search"></i><kbd id="mod-k">⌘ K</kbd></button>
  <button data-act="toggle-context" class="context-toggle" aria-label="切换页边笔记" aria-controls="reader" title="切换页边笔记"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
  </div>
 </header>
 <div id="workspace" class="workspace">
  <div class="draft-column">
   <main id="manuscript" class="manuscript"><p class="loading">正在打开手稿…</p></main>
-  <nav id="writing-actions" class="writing-actions" aria-label="当前场景的续写操作" hidden>
+  <nav id="writing-actions" class="writing-actions" aria-label="光标处的续写操作" hidden>
    <div class="writing-actions-inner">
     <span id="writing-from" class="writing-from"></span>
+    <button id="draft-switch" type="button" data-act="compare-parent" hidden>查看分岔</button>
+    <button id="draft-adopt" type="button" data-act="choose-scene" hidden>选入主线</button>
     <button type="button" data-act="explore" class="branch-action"><i data-icon="branch"></i>试写分支<span id="branch-count" class="branch-count"></span></button>
-    <button type="button" data-act="blank-draft"><i data-icon="pen"></i>自己接写</button>
+    <button type="button" data-act="blank-draft"><i data-icon="pen"></i>另写一版</button>
     <button type="button" data-act="ai-explore"><i data-icon="spark"></i>AI 续写</button>
    </div>
   </nav>

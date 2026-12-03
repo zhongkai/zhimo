@@ -57,6 +57,25 @@ class WritingDeskTest(unittest.TestCase):
         self.assertNotIn("海边的收据",{a["title"] for a in self.ctx["linked_assets"]})
         self.assertNotIn("s6",[s["id"] for s in context(self.state,"fog","s5")["scenes"]])
 
+    def test_read_uses_unicode_cursor_before_the_context_budget(self):
+        node = self.state["projects"][0]["nodes"][3]
+        node["text"] = "风😀起" + "雨" * 8000 + "未来的秘密"
+        saved = self.desk.save(self.snapshot)
+        self.assertTrue(self.desk.settings()["cursorRead"])
+        for until, expected in [(0, ""), (2, "风😀"), (8003, None)]:
+            with patch("server.model_call", return_value={"options": []}) as upstream:
+                status, _ = self.http("/api/read", {"task":"explore", "project":"fog", "scene":"s4",
+                                                    "revision":saved["revision"], "until":until})
+                self.assertEqual(status, 200)
+                ctx = upstream.call_args.args[-1]
+                self.assertEqual([s["id"] for s in ctx["scenes"]], ["s1","s2","s3","s4"])
+                self.assertNotIn("未来的秘密", ctx["scenes"][-1]["text"])
+                if expected is not None:
+                    self.assertEqual(ctx["scenes"][-1]["text"], expected)
+        for invalid in (-1, True, len(node["text"]) + 1):
+            with self.assertRaises(Problem):
+                context(self.state, "fog", "s4", invalid)
+
     def test_invalid_graph_cannot_overwrite_good_copy(self):
         for change in ({"parent":"s5"},{"next":"s6"},{"links":["absent"]}):
             data=copy.deepcopy(self.snapshot)

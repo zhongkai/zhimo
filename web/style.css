@@ -108,3 +108,5 @@ dialog.palette .modalhead{border-bottom:0;padding-bottom:0}dialog.palette #dialo
  .options{grid-template-columns:1fr}.searchbar{flex-wrap:wrap}.searchbar input{min-width:140px}
  .workspace.other-view .reader{display:none}
 }
+
+.flow-paper{width:min(100%,710px);margin:0 auto;padding:clamp(30px,5vh,56px) 0 40vh}.flow-title{font:600 clamp(28px,3vw,42px)/1.4 var(--serif);margin:0 0 1em;color:var(--ink)}.writing-actions button[hidden]{display:none}.flow-paper .cm-content{min-height:40vh}.writing-actions-inner{flex-wrap:wrap}

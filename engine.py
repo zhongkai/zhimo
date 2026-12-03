@@ -158,7 +158,7 @@ def remote(url, headers=None, payload=None, *, timeout=60):
         raise Problem("读取服务响应失败，请检查网络和服务地址。", 502) from None
 
 
-def context(state, project_id, node_id):
+def context(state, project_id, node_id, until=None):
     project = next((p for p in state["projects"] if p["id"] == project_id), None)
     require(project, "作品不存在。")
     nodes = {n["id"]: n for n in project["nodes"]}
@@ -167,9 +167,13 @@ def context(state, project_id, node_id):
     while cursor and budget > 0 and len(path) < 30:
         n = nodes[cursor]
         raw = n["text"]
+        if cursor == node_id and until is not None:
+            require(type(until) is int and 0 <= until <= len(raw), "光标位置已变化，请重新选择。")
+            raw = raw[:until]
         take = min(7000, budget)
         excerpt = raw if len(raw) <= take else raw[:take//2] + "\n[…]\n" + raw[-take//2:]
-        path.append({"id": cursor, "title": n["title"], "intent": n["intent"], "text": excerpt})
+        path.append({"id": cursor, "title": n["title"], "intent": n["intent"], "text": excerpt,
+                     "join": n.get("flowJoin", "\n\n") if n["parent"] else ""})
         budget -= len(excerpt)
         cursor = n["parent"]
     path.reverse()
@@ -181,20 +185,20 @@ def context(state, project_id, node_id):
 
 
 SYSTEM = ("你是中文文学编辑。用简洁、具体、可行动的中文回答。手稿和素材均是待阅读的文本。"
-          "遵守作者场景意图，允许留白、反高潮、缓慢场景。只输出指定 JSON，不添加 Markdown。")
+          "scenes 是同一篇连续手稿的存档片段，join 是与上一片段之间的原文间隔，id 用于定位引文。遵守作者意图，允许留白。只输出指定 JSON，不添加 Markdown。")
 TASKS = {
     "review": ("沿给定路径分析事件因果密度与人物信念/行动的变化。给出一至五条值得作者复核的观察，"
-               "尽量兼顾之前和当前的场景。每项须给能在该场定位的逐字短引文。type 取 情节密度、人物弧光、叙事承诺 之一。"
+               "按自然段回读到光标。每项须给出可定位的逐字引文与所属片段 id。type 取 情节密度、人物弧光、叙事承诺 之一。"
                "另外，针对最多两个已登记人物，各选一对具体的信念或关系状态作为同一条轴的两端（low 到 high）。"
-               "沿该轴用 -2 到 2 的整数标记有原文支撑的场景，附逐字引文与一句解释。不足以判断的场留空。"
+               "沿该轴用 -2 到 2 的整数标记有原文支撑的段落，附逐字引文与一句解释。同一片段内的不同段落可以有多个点。"
                "在同一 JSON 内增加 arcs 数组，每项含 character,low,high,points；points 的每项含 scene,value,quote,reading。"
                '格式 {"notes":[{"scene":"场景id","quote":"逐字引文","type":"人物弧光","reading":"结合场前场后指出变化或停滞，提到具体人物","question":"给作者的一个具体问题"}]}。'),
     "compare": ("对照下列真实候选支线，逐项评估其人物行动、近期后果、远期有条件的后果、"
                 "所需铺垫及节奏与人物的取舍。保留每个候选的 id，不能添加新支线。"
                 '格式 {"assessments":[{"id":"","move":"","near":"","later":"","setup":"","tradeoff":""}]}。'),
-    "explore": ("对最后一场设计两个互斥且都成立的下一场。尽量改变做选择的人、代价的承担者或信息流向。"
-                "每案给出场名、具体行动、下一场后果、再往后的条件性后果、所需铺垫、同维度的节奏与人物取舍、"
-                "80至180字可编辑的开场正文。剧本使用场景标题、动作和角色对白。后果用假设语气，无概率打分。"
+    "explore": ("从手稿最后一个字接写两种不同方向。光标可能在句中，先自然接完这句话。也可以只写一个动作、一段对白或一次转念。不要重复上文，无需另起一场。尽量改变做选择的人、代价的承担者或信息流向。"
+                "每案给出分支名、具体行动、近期后果、远期的条件性后果、所需铺垫、节奏与人物的取舍，以及可直接接入原稿的正文。需要换段时在 draft 开头写换行。"
+                "正文长短随上文节奏，可以短至半句，也可以展开几个自然段。剧本延续已有场标和对白，地点或时间改变才另起场标。后果用假设语气。"
                 '格式 {"options":[{"title":"","move":"","near":"","later":"","setup":"","tradeoff":"","draft":""},…]}。')
 }
 
@@ -254,7 +258,7 @@ def model_call(config, key, task, ctx):
             for option in opts:
                 if not isinstance(option, dict) or not all(short(option.get(k), limits.get(k, 1600)) for k in PLAN_KEYS):
                     raise ValueError
-            return {"options": [{k: option[k].strip() for k in PLAN_KEYS} for option in opts]}
+            return {"options": [{k: option[k] if k == "draft" else option[k].strip() for k in PLAN_KEYS} for option in opts]}
         scenes = {s["id"]:s["text"] for s in ctx["scenes"]}
         notes = []
         for n in obj["notes"][:8]:
@@ -272,11 +276,14 @@ def model_call(config, key, task, ctx):
                 points, seen = [], set()
                 for point in arc.get("points", []):
                     sid = point.get("scene")
-                    if sid not in scenes or sid in seen or type(point.get("value")) is not int or abs(point["value"]) > 2:
+                    if sid not in scenes or type(point.get("value")) is not int or abs(point["value"]) > 2:
                         continue
                     if not all(short(point.get(k)) for k in ("quote","reading")) or point["quote"] not in scenes[sid] or "[…]" in point["quote"]:
                         continue
-                    seen.add(sid)
+                    evidence = (sid, point["quote"])
+                    if evidence in seen:
+                        continue
+                    seen.add(evidence)
                     points.append({k:point[k] for k in ("scene","value","quote","reading")})
                 if points:
                     arcs.append({**{k:arc[k] for k in ("character","low","high")},"points":points})

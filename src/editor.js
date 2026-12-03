@@ -1,6 +1,6 @@
-import { EditorState, EditorSelection, Transaction, StateEffect } from "@codemirror/state";
+import { EditorState, EditorSelection, Transaction, StateEffect, Facet, StateField } from "@codemirror/state";
 import { EditorView, Decoration, ViewPlugin, keymap, placeholder, drawSelection } from "@codemirror/view";
-import { history, historyKeymap, defaultKeymap } from "@codemirror/commands";
+import { history, invertedEffects, historyKeymap, defaultKeymap } from "@codemirror/commands";
 import { markdown, markdownKeymap, markdownLanguage } from "@codemirror/lang-markdown";
 import { syntaxTree } from "@codemirror/language";
 
@@ -58,27 +58,43 @@ function surround(marker) {
     return true;
   };
 }
-export function mount(host, scene, hooks, previous) {
+const initialSpans=Facet.define(), restoreSpans=StateEffect.define();
+const boundaries=StateField.define({
+  create:state=>state.facet(initialSpans)[0],
+  update(old,tr){
+    for(let i=tr.effects.length-1;i>=0;i--)if(tr.effects[i].is(restoreSpans))return tr.effects[i].value;
+    if(!tr.docChanged)return old;
+    const starts=old.map(({start,body},i)=>i?tr.changes.mapPos(start,body>start?1:-1):0);
+    for(let i=1;i<starts.length;i++)starts[i]=Math.max(starts[i-1],starts[i]);
+    return old.map(({body},i)=>{
+      const start=starts[i],end=starts[i+1]??tr.newDoc.length;
+      const mapped=i?Math.min(end,Math.max(start,tr.changes.mapPos(body,-1))):0;
+      const leading=tr.newDoc.sliceString(start,mapped).match(/^\s*/)[0].length;
+      return {start,body:start+leading};
+    });
+  }
+});
+export function mount(host, flow, hooks, previous) {
   // The callbacks look up the mounted view. States kept for undo never capture an obsolete manuscript.
   const extensions = [
+    initialSpans.of(flow.spans), boundaries,
+    invertedEffects.of(tr=>tr.docChanged?[restoreSpans.of(tr.startState.field(boundaries))]:[]),
     markdown({base:markdownLanguage}), history(), drawSelection(), typography, EditorView.lineWrapping,
     placeholder("从这里写起…"),
     EditorView.contentAttributes.of({role:"textbox","aria-multiline":"true","aria-label":"Markdown 正文",spellcheck:"false"}),
     keymap.of([{key:"Mod-Enter",run:()=>{queueMicrotask(hooks.branch);return true;}},...markdownKeymap, {key:"Mod-b",run:surround("**")},{key:"Mod-i",run:surround("*")},
-      {key:"ArrowUp",run:v=>v.state.selection.main.empty && v.state.selection.main.head===0 && hooks.step(-1)},
-      {key:"ArrowDown",run:v=>v.state.selection.main.empty && v.state.selection.main.head===v.state.doc.length && hooks.step(1)},
       ...historyKeymap,...defaultKeymap]),
     EditorView.updateListener.of(u=>{
-      if(u.docChanged) hooks.edit(u.state.doc.toString(),u.state.selection.main.head);
+      if(u.docChanged) hooks.edit(u.state.doc.toString(),u.state.selection.main.head,u.state.field(boundaries));
       else if(u.view.hasFocus && (u.selectionSet || u.focusChanged)) hooks.caret(u.state.selection.main.head);
     })
   ];
-  const start = previous && previous.doc.toString()===scene.text
+  const start = previous && previous.doc.toString()===flow.text && JSON.stringify(previous.field(boundaries))===JSON.stringify(flow.spans)
     ? previous.update({effects:StateEffect.reconfigure.of(extensions)}).state
-    : EditorState.create({doc:scene.text,extensions});
+    : EditorState.create({doc:flow.text,extensions});
   return new EditorView({state:start,parent:host});
 }
-export function select(view, from, to=from) {
+export function select(view, from, to=from, focus=true) {
   view.dispatch({selection:{anchor:from,head:to},effects:EditorView.scrollIntoView(from,{y:"nearest"})});
-  view.focus();
+  if(focus)view.focus();
 }

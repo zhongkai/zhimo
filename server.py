@@ -46,6 +46,8 @@ def validate(state):
             for n in ns:
                 require(short(n["title"],180) and isinstance(n["text"],str) and isinstance(n["intent"],str), "场景格式有误。")
                 require(isinstance(n["muted"],list) and isinstance(n["links"],list) and set(n["links"]) <= asset_ids, "素材引用无效。")
+                join = n.get("flowJoin", "")
+                require(isinstance(join, str) and not join.strip(), "段落间隔格式有误。")
                 child = n["next"]
                 require(child is None or child in keys and index[child]["parent"] == n["id"], "主线指向无效。")
                 cursor, visited = n["id"], set()
@@ -122,7 +124,7 @@ class Desk:
             c = self.config.copy()
             scope = (c["mode"], c["base"])
             return {**c,"hasKey":bool(self.keys.get(scope)), "hasExtraHeaders":bool(self.gateway_headers.get(scope)),
-                    "hasBrave":bool(self.brave)}
+                    "cursorRead":True, "hasBrave":bool(self.brave)}
 
     def configure(self, body):
         mode = body.get("mode")
@@ -176,7 +178,7 @@ class Desk:
                 scope = (cfg["mode"],cfg["base"])
                 key = self.keys.get(scope)
                 cfg["extraHeaders"] = self.gateway_headers.get(scope, {})
-            ctx = context(snapshot["state"],data["project"],data["scene"])
+            ctx = context(snapshot["state"],data["project"],data["scene"],data.get("until"))
             trigger = data.get("trigger")
             if data["task"] == "explore" and isinstance(trigger, dict):
                 quote = trigger.get("quote")

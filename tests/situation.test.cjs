@@ -31,3 +31,11 @@ test("free Markdown headings and fences survive export and re-import within a sc
  const external=C.importText("港口","小说","# 港口\n\n## 第一场\n\n### 小标题\n\n```\n## 代码\n```\n\n## 第二场\n\n结束");
  assert.equal(external.nodes.length,2);assert.match(external.nodes[0].text,/### 小标题/);
 });
+
+test('moving by paragraph preserves fenced blocks and positions evidence inside the manuscript',()=>{
+ const source='林推开了门。\n\n```md\n- [ ] 不该出现\n\n周发现证据。\n```\n- [ ] 门钥匙\n周来了。';
+ const rows=C.paragraphs(source).map((r,i)=>({...r,id:i,title:String(i)}));
+ const reading=S.read(rows,['林','周'],0);
+ assert.deepEqual(reading.people.map(p=>p.name),['林']);assert.deepEqual(reading.open.map(t=>t.quote),['门钥匙']);
+ const ref=reading.open[0], base=rows[ref.id].from;assert.equal(source.slice(base+ref.from,base+ref.to),ref.quote);
+});

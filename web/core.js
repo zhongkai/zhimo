@@ -11,7 +11,8 @@ const DeskCore = (() => {
     return {id:id(), parent, title, text, intent:"", links:[], muted:[], next:null, plan:null};
   }
   function project(title, format, cast=[]) {
-    const first = scene("开场");
+    const first = scene("正文");
+    first.inline=true;
     return {id:id(), title, format, cast, current:first.id, nodes:[first], decisions:[]};
   }
   function path(p, target) {
@@ -68,15 +69,15 @@ const DeskCore = (() => {
     const add=(key,title,body,quote)=>notes.push({key,title,body,quote});
     const near=series.slice(-2);
     if (near.length===2 && near.every(s=>s.words>=60 && s.turns.length===0))
-      add("still","这两场的变化发生在哪里？","相邻两场都没有命中显式转折词。可以检查关系是否已悄悄改变，也可以保留这段平静。",current.segments.at(-1));
+      add("still","这两段的变化发生在哪里？","相邻两段都没有命中显式转折词。可以检查关系是否已悄悄改变，也可以保留这段平静。",current.segments.at(-1));
     if (current.words>=70 && n.intent && !advance.test(current.segments.slice(-2).join("")))
-      add("cost","选择的代价落在谁身上？","对照本场意图，看看结尾的动作是否已经让一种选择变得更难。",current.segments.at(-1));
+      add("cost","选择的代价落在谁身上？","对照此处意图，看看结尾的动作是否已经让一种选择变得更难。",current.segments.at(-1));
     if (current.turns.length>=3 && current.density>=4)
-      add("dense","读者有时间消化变化吗？","这一场有多处显式转折。挑最重要的一处，看看它的后果有没有写出来。",current.turns.at(-1));
+      add("dense","读者有时间消化变化吗？","这一段有多处显式转折。挑最重要的一处，看看它的后果有没有写出来。",current.turns.at(-1));
     const withheld=current.segments.find(s=>/没有回答|沉默|没说|没有开口|攥在手里/.test(s));
     if (withheld) add("subtext","人物把哪句话咽了回去？","读一遍这个动作。读者能从它推断出人物想保护什么吗？",withheld);
     if (!notes.length && current.words>=45 && current.turns.length===0)
-      add("quiet","这一场结束后，有什么变了？","此处没有命中显式转折词。可以写下一个场前和场后的区别，亦可有意留白。",current.segments.at(-1));
+      add("quiet","这一段读完后，有什么变了？","此处没有命中显式转折词。可以写下这一段前后的区别，亦可有意留白。",current.segments.at(-1));
     return notes.filter(x=>!n.muted.includes(x.key+"|"+x.quote));
   }
   function suggestions(p,n) {
@@ -165,9 +166,64 @@ const DeskCore = (() => {
     p.current=p.nodes[0].id;
     return p;
   }
-  function fingerprint(p,n,assets) {
+  // Offsets use UTF-16, matching CodeMirror. Existing manuscripts use a blank line between nodes.
+  function manuscript(route) {
+    const spans=[],chunks=[];let pos=0;
+    for(const n of route){
+      const join=spans.length ? n.flowJoin ?? "\n\n" : "";
+      spans.push({start:pos,body:pos+join.length});
+      chunks.push(join,n.text);pos+=join.length+n.text.length;
+    }
+    return {text:chunks.join(""),spans};
+  }
+  function cursorPart(spans,position,preferred=-1){
+    if(preferred>=0 && spans[preferred].body===position && position===(spans[preferred+1]?.start??Infinity))return preferred;
+    let i=0;
+    while(i+1<spans.length && spans[i+1].start<position)i++;
+    if(preferred>i && spans[preferred].start===position)return preferred;
+    return i;
+  }
+  function applyManuscript(route,spans,text){
+    for(let i=0;i<route.length;i++){
+      const n=route[i],{start,body}=spans[i], join=text.slice(start,body);
+      if(i && join!==(n.flowJoin??"\n\n")){
+        if(!n.inline && join==="\n\n")delete n.flowJoin;
+        else n.flowJoin=join;
+      }
+      n.text=text.slice(body,spans[i+1]?.start??text.length);
+    }
+  }
+  function paragraphs(text){
+    const rows=[];let start=0;
+    for(const m of text.matchAll(/\n(?:[^\S\n]*\n)*/g)){
+      rows.push({from:start,to:m.index,text:text.slice(start,m.index)});start=m.index+m[0].length;
+    }
+    rows.push({from:start,to:text.length,text:text.slice(start)});
+    return rows;
+  }
+  function splitAt(work,node,offset){
+    if(offset>=node.text.length)return null;
+    const join=node.parent===null?"":node.flowJoin??"\n\n";
+    const cut=Math.max(-join.length,offset);
+    const tail=scene("原稿后文",node.id,node.text.slice(Math.max(0,cut)));
+    tail.flowJoin=cut<0?join.slice(join.length+cut):"";
+    tail.inline=true;tail.next=node.next;
+    tail.links=[...node.links];tail.intent=node.intent;
+    for(const child of work.nodes)if(child.parent===node.id)child.parent=tail.id;
+    if(cut<0)node.flowJoin=join.slice(0,join.length+cut);
+    node.text=node.text.slice(0,Math.max(0,cut));node.next=tail.id;
+    work.nodes.push(tail);
+    return tail;
+  }
+  function importManuscript(title,format,raw){
+    const work=project(title,format),text=raw.replace(/\r\n?/g,"\n");
+    const heading=format==="剧本"?"Title: "+title:"# "+title;
+    work.nodes[0].text=text.startsWith(heading+"\n\n")?text.slice(heading.length+2):text;
+    return work;
+  }
+  function fingerprint(p,n,assets,until=n.text.length) {
     const route=path(p,n.id), used=new Set(route.flatMap(s=>s.links));
-    const input=JSON.stringify([p.title,p.format,p.cast,route.map(s=>[s.id,s.title,s.text,s.intent,s.links]),assets.filter(a=>used.has(a.id))]);
+    const input=JSON.stringify([p.title,p.format,p.cast,route.map(s=>[s.id,s.title,s.id===n.id?s.text.slice(0,Math.max(0,until)):s.text,s.intent,s.links]),assets.filter(a=>used.has(a.id))]);
     return digest(input);
   }
   function digest(input){
@@ -176,7 +232,21 @@ const DeskCore = (() => {
     return input.length+"-"+(value>>>0).toString(16);
   }
   function exportText(p) {
-    const route=mainline(p);
+    const source=mainline(p),route=[];
+    if(source[0]?.inline && source.every(n=>n.inline))return (p.format==="剧本"?"Title: ":"# ")+p.title+"\n\n"+manuscript(source).text;
+    // Recover legacy chapter headings only at intact blank-line boundaries.
+    // An inline fork can fall between the two newlines of such a boundary.
+    const sections=[];
+    for(const n of source){
+      const join=sections.length?(n.flowJoin??"\n\n"):"";
+      if(n.inline && sections.length)sections.at(-1).text+=join+n.text;
+      else sections.push({title:n.title,text:join+n.text});
+    }
+    for(const section of sections){
+      if(!route.length)route.push(section);
+      else if(section.text.startsWith("\n\n"))route.push({...section,text:section.text.slice(2)});
+      else route.at(-1).text+=section.text;
+    }
     if(p.format==="剧本")return "Title: "+p.title+"\n\n"+route.map(n=>"# "+n.title+"\n\n"+n.text).join("\n\n");
     let marker="";
     if(route.some(n=>n.text.split("\n").some(line=>/^#{1,2}\s/.test(line)||chapterTitle.test(line)))){
@@ -185,6 +255,6 @@ const DeskCore = (() => {
     return "# "+p.title+"\n\n"+route.map(n=>"## "+n.title+marker+"\n\n"+n.text).join("\n\n");
 
   }
-  return {id,count,uid,digest,scene,project,path,mainline,adopt,inspect,observations,suggestions,importText,fingerprint,exportText};
+  return {manuscript,cursorPart,applyManuscript,paragraphs,splitAt,importManuscript,id,count,uid,digest,scene,project,path,mainline,adopt,inspect,observations,suggestions,importText,fingerprint,exportText};
 })();
 if (typeof module!=="undefined") module.exports=DeskCore;
