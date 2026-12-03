@@ -16,7 +16,17 @@
  </div>
 </header>
 <div id="workspace" class="workspace">
- <main id="manuscript" class="manuscript"><p class="loading">正在打开手稿…</p></main>
+ <div class="draft-column">
+  <main id="manuscript" class="manuscript"><p class="loading">正在打开手稿…</p></main>
+  <nav id="writing-actions" class="writing-actions" aria-label="当前场景的续写操作" hidden>
+   <div class="writing-actions-inner">
+    <span id="writing-from" class="writing-from"></span>
+    <button type="button" data-act="explore" class="branch-action"><i data-icon="branch"></i>试写分支<span id="branch-count" class="branch-count"></span></button>
+    <button type="button" data-act="blank-draft"><i data-icon="pen"></i>自己接写</button>
+    <button type="button" data-act="ai-explore"><i data-icon="spark"></i>AI 续写</button>
+   </div>
+  </nav>
+ </div>
  <aside id="reader" class="reader" aria-label="随光标更新的页边笔记"></aside>
 </div>
 <footer class="foot"><span id="save-status" role="status">正在打开</span><span class="foot-dot">·</span><span id="word-count"></span></footer>

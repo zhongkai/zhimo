@@ -56,7 +56,15 @@ function treeHTML(work){
 }
 let page=null, caret=null, readerTimer, refs=[];
 const histories=new WeakMap();
-function side(){ $("#work-label").textContent=p().title;document.title=n().title+" · "+p().title+" · 枝墨"; }
+function side(){
+ const work=p(),scene=n();
+ $("#work-label").textContent=work.title;document.title=scene.title+" · "+work.title+" · 枝墨";
+ $("#writing-actions").hidden=view!=="desk";
+ if(view!=="desk")return;
+ $("#writing-from").textContent="接在《"+scene.title+"》之后";
+ const count=work.nodes.filter(child=>child.parent===scene.id).length;
+ $("#branch-count").textContent=count?String(count):"";
+}
 function sceneMap(work){return new Map(work.nodes.map(scene=>[scene.id,scene]));}
 function branchPages(work){
  const active=n(), index=sceneMap(work), route=C.path(work,active.id), seen=new Set(route.map(s=>s.id));
@@ -117,6 +125,8 @@ function center(){
  if(page && page.work===w && page.items.has(s.id)){side();wordcount();return;}
  cleanupPage();
  const route=branchPages(w),frame=$("#manuscript"),mainIds=new Set(C.mainline(w).map(x=>x.id));
+ const childCounts=new Map();
+ for(const {parent} of w.nodes)childCounts.set(parent,(childCounts.get(parent)||0)+1);
  const sheet=document.createElement("div");sheet.className="sheets";frame.replaceChildren(sheet);
  page={work:w,route,items:new Map(),observer:null};
  if(typeof IntersectionObserver!=="undefined"){
@@ -133,7 +143,11 @@ function center(){
  route.forEach((scene,i)=>{
    const section=document.createElement("section");section.className="sheet";section.dataset.scene=scene.id;
    const heading=document.createElement("div");heading.className="sheethead";
-   heading.innerHTML=`<button data-act="tree" class="scene-locator">第 ${C.uid(i+1)} 场 <span>／</span> ${mainIds.has(scene.id)?"主线":"支线"} ${icon("down",10)}</button>`;
+   const onMain=mainIds.has(scene.id);
+   const branching=scene.parent && (!onMain||childCounts.get(scene.parent)>1);
+   const branchLinks=branching?btn("compare-parent","返回分支比较","branch-return",attr("id",scene.parent)):"";
+   const adoptLink=onMain?"":btn("choose-scene","选入主线","branch-return",attr("id",scene.id));
+   heading.innerHTML=`<div class="scene-context"><button data-act="tree" class="scene-locator">第 ${C.uid(i+1)} 场 <span>／</span> ${onMain?"主线":"支线"} ${icon("down",10)}</button><div>${branchLinks}${adoptLink}</div></div>`;
    heading.querySelector(".scene-locator").addEventListener("click",()=>visit(scene,0));
    const title=document.createElement("input");title.className="scene-title";title.maxLength=160;title.value=scene.title;title.setAttribute("aria-label","场景标题");
    title.addEventListener("focus",()=>visit(scene,0));
@@ -184,7 +198,7 @@ function catalog(){
  const kids=p().nodes.filter(x=>x.parent===n().id).length;
  return [
   ["tree","故事树","跳到场景与支线"],["works","切换或新建作品","手稿"],["newscene","从这里接写一场","新支线"],
-  ["explore","比较故事走向",kids?kids+" 条已有支线":"试写两个方向"],["choose-active","将当前路径选入主线","作者抉择"],
+  ["explore","比较故事走向",kids?kids+" 条已有支线":"试写两个方向"],["ai-explore","AI 续写","从本场推演两种开头"],["choose-active","将当前路径选入主线","作者抉择"],
   ["analysis","读稿详情","情节密度、人物弧光与提醒"],["review","模型细读","当前路径"],
   ["intent","场景意图",""],["clip","摘入素材","选中的文字"],["assets","创意资产","跨作品素材"],["research","资料检索","联网查证"],
   ["history","抉择记录",""],["workinfo","作品与人物","跟踪人物、设置自动细读"],["files","导入与导出","Markdown、Fountain 和备份"],
@@ -360,14 +374,14 @@ function researchPane(){
  }catch(err){if(run===searchRun&&view==="research")$("#search-info").innerHTML=esc(err.message)+'　<a target="_blank" rel="noreferrer" href="https://www.bing.com/search?q='+encodeURIComponent(query)+'">在浏览器检索 ↗</a>';}
  };
 }
-function settings(){
+function settings(forContinuation=false){
  if(offline){modal("模型设置",`<p class="prewrap">当前是便携版，稿件保存在这个浏览器。模型调用和 Brave 全网搜索由本机服务转发。</p><p class="sub"><a href="https://github.com/zhongkai/zhimo" target="_blank" rel="noreferrer">下载完整项目</a>，解压后双击「打开枝墨.command」，或运行 <code>python3 server.py --open</code>。第一次打开后可在这里选择 One API 或 BYOK，填写地址、模型 ID 和自己的 Key。</p><div class="actions">${btn("backup","备份便携版手稿")}${btn("close","知道了","primary")}</div>`);return;}
  modal("模型与检索设置",`<form id="provider-form" class="form"><label>请求方式<select id="mode"><option value="oneapi">One API 网关</option><option value="compatible">BYOK · OpenAI 兼容接口</option><option value="anthropic">BYOK · Anthropic Messages</option></select></label>
  <label>Base URL<input id="base" autocomplete="off" value="${esc(cfg.base)}" placeholder="https://你的网关/v1"></label>
  <label id="catalog-wrap">网关模型<select id="catalog">${models.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join("")}<option value="">自定义 / 部署别名</option></select></label>
  <label>实际请求的模型 ID<input id="model-id" required value="${esc(cfg.model)}" maxlength="200"></label>
  <label>模型 Key<input id="model-key" type="password" autocomplete="new-password" placeholder="${cfg.hasKey?"此地址已配置，留空沿用":"输入自己的 Key"}"></label>
- <label>Brave Search Key（全网检索，可选）<input id="brave-key" type="password" autocomplete="new-password" placeholder="${cfg.hasBrave?"已配置，留空沿用":"维基百科无需 Key"}"></label><p class="sub">Key 只保留在本机服务进程内。模型 Key 绑定请求方式和地址。可用模型以你的服务为准。</p><div class="feedback"></div><div class="actions">${btn("forget","清除当前凭据","ghost")}<button class="primary" type="submit">保存设置</button></div></form>`);
+ <label>Brave Search Key（全网检索，可选）<input id="brave-key" type="password" autocomplete="new-password" placeholder="${cfg.hasBrave?"已配置，留空沿用":"维基百科无需 Key"}"></label><p class="sub">Key 只保留在本机服务进程内。${forContinuation?"续写会将当前故事路径和引用素材发送到所选模型。":"模型 Key 绑定请求方式和地址。"}</p><div class="feedback" role="status"></div><div class="actions">${btn("forget","清除当前凭据","ghost")}<button class="primary" type="submit">${forContinuation?"保存并续写":"保存设置"}</button></div></form>`);
  const mode=$("#mode"),catalog=$("#catalog"),model=$("#model-id"),base=$("#base");
  mode.value=cfg.mode;catalog.value=models.includes(cfg.model)?cfg.model:"";
  function sync(){ $("#catalog-wrap").hidden=mode.value!=="oneapi";$("#catalog-wrap").style.display=mode.value==="oneapi"?"":"none";}
@@ -375,23 +389,48 @@ function settings(){
  catalog.onchange=()=>{model.value=catalog.value;model.focus();};model.oninput=()=>catalog.value=models.includes(model.value)?model.value:"";
  base.oninput=()=>{$("#model-key").placeholder="输入此地址使用的 Key";};
  $("#provider-form").onsubmit=async e=>{e.preventDefault();const body={mode:mode.value,base:base.value.trim(),model:model.value.trim()};if($("#model-key").value)body.key=$("#model-key").value;if($("#brave-key").value)body.brave=$("#brave-key").value;
- try{cfg=await api("/api/settings",body);D.close();scheduleRead();toast("设置已保存");}catch(err){feedback(err.message);}};
+ const formVersion=dialogVersion;
+ const submit=e.target.querySelector('[type="submit"]');submit.disabled=true;
+ try{
+   cfg=await api("/api/settings",body);
+   if(!D.open||dialogVersion!==formVersion)return;
+   if(forContinuation){
+     if(!cfg.hasKey){feedback("请填写这个模型服务的 Key，再开始续写。");return;}
+     await askModel("explore");
+   }else{D.close();scheduleRead();toast("设置已保存");}
+ }catch(err){feedback(err.message);}finally{submit.disabled=false;}};
 }
-function newScene(){
- const child=C.scene("未题场景",n().id);p().nodes.push(child);go(child.id);
+function openDraft(id){
+ go(id);
+ const item=page.items.get(id);
+ ZhimoMarkdown.select(mountScene(item),item.scene.text.length);
+}
+function newScene(writeBody=false){
+ const child=C.scene("未题场景",n().id);p().nodes.push(child);
+ if(writeBody){openDraft(child.id);return;}
+ go(child.id);
  const field=page.items.get(child.id).section.querySelector(".scene-title");field.focus();field.select();
 }
 function currentFingerprint(){return C.fingerprint(p(),n(),state.assets);}
 function comparisonBasis(w,s){return C.fingerprint(w,s,state.assets)+C.digest(JSON.stringify(w.nodes.filter(x=>x.parent===s.id).map(x=>[x.id,x.text,x.title,x.intent])));}
-function sceneOptions(){
+function sceneOptions(fresh=[]){
  const kids=p().nodes.filter(x=>x.parent===n().id);
  const basis=comparisonBasis(p(),n());
  options=kids.length?kids.map(x=>({id:x.id,move:x.intent||"作者自定走向。",near:"待对读",later:"待对读",setup:"待对读",tradeoff:"待对读",...(x.plan||{}),...(x.comparison?.basis===basis?x.comparison.row:{}),title:x.title,draft:x.text})):C.suggestions(p(),n());
- optionOrigin=kids.length?(kids.every(x=>x.comparison?.basis===basis)?"模型对读 · "+kids[0].comparison.model:"已保存支线 · 立枝时的构想"):"离线写作练习";showOptions();
+ if(fresh.length)options.sort((a,b)=>Number(fresh.includes(b.id))-Number(fresh.includes(a.id)));
+ optionOrigin=kids.length?(kids.every(x=>x.comparison?.basis===basis)?"模型对读 · "+kids[0].comparison.model:"已保存分支"):"离线写作练习";showOptions(fresh);
 }
-function showOptions(){
+function showOptions(fresh){
  const rows=[["move","人物选择"],["near","下一场会怎样"],["later","往后两三场"],["setup","需要的铺垫"],["tradeoff","节奏与人物的取舍"]];
- const w=p(),s=n();modal("比较故事走向",`<p class="flowhint">分枝起点 · ${esc(s.title)}　/　${esc(optionOrigin)}。先试写，或选一条进入主线。</p>${options[0]?.anchor?'<blockquote class="sourcetext">'+esc(options[0].anchor)+'</blockquote>':""}<div class="options">${options.map((o,i)=>`<article class="option"><span class="chip ${i%2?"tan":""}">走向 ${String.fromCharCode(65+i%26)}${s.next && o.id===s.next?" · 已选":""}</span><h3>${esc(o.title)}</h3><dl>${rows.map(([k,t])=>`<dt>${t}</dt><dd>${esc(o[k])}</dd>`).join("")}</dl><details><summary>看试写正文</summary><pre>${esc(o.draft||"空白场景")}</pre></details><div class="row" style="margin-top:12px">${btn("try","打开试写","button",attr("i",i))}${btn("choose","选入主线","primary",attr("i",i))}</div></article>`).join("")}</div><div class="feedback" role="status"></div><div class="actions">${btn("newscene","自写一个方向","ghost")}${btn("ai-explore",icon("spark",14)+" 模型推演两案")}${options.length>=2&&options.every(o=>o.id)?btn("ai-compare","模型对读支线"):""}</div>`,true);
+ const s=n();
+ const cards=options.map((o,i)=>`<article class="option">
+   <span class="chip ${i%2?"tan":""}">${fresh.includes(o.id)?"本次 AI 续写":"走向 "+(i+1)}${s.next && o.id===s.next?" · 主线":""}</span>
+   <h3>${esc(o.title)}</h3><p class="draft-excerpt">${esc(o.draft||"这场还没有正文。")}</p>
+   <div class="row draft-choices">${btn("try","打开试写","primary",attr("i",i))}${btn("choose","选入主线","button",attr("i",i))}</div>
+   <details class="draft-details"><summary>比较情节与人物</summary><dl>${rows.map(([k,t])=>`<dt>${t}</dt><dd>${esc(o[k])}</dd>`).join("")}</dl></details>
+ </article>`).join("");
+ modal("比较故事走向",`<p class="flowhint">接在《${esc(s.title)}》之后 · ${esc(optionOrigin)}</p><div class="options">${cards}</div><div class="feedback" role="status"></div>
+   <div class="actions">${btn("blank-draft","自己接写","ghost")}${btn("ai-explore",icon("spark",14)+" AI 续写")}${!offline&&options.length>=2&&options.every(o=>o.id)?btn("ai-compare","模型对读支线"):""}</div>`,true);
 }
 function retainOptions(){
  for(const o of options){
@@ -406,7 +445,10 @@ function reviewPanel(){
  modal("模型细读",`<p class="flowhint">${esc(review.model)} · 阅读这条路径的 ${review.scenes} 场</p>${review.notes.map((x,i)=>`<div class="fullnote"><span class="chip">${esc(x.type)}</span><blockquote class="sourcetext">${esc(x.quote)}</blockquote><p>${esc(x.reading)}</p><p class="sub">${esc(x.question)}</p>${btn("review-quote","定位到手稿 "+icon("arrow",12),"minilink",attr("i",i))}</div>`).join("")}<div class="actions">${btn("refresh-review","重新细读")}</div>`);
 }
 async function askModel(task,background=false){
- if(offline||!cfg.hasKey){if(!background)settings();return;}
+ if(offline && task==="explore"){
+   modal("AI 续写",`<p>AI 续写需要在本机版连接自己的模型。当前页面可以直接打开分支试写，稿件保存在这个浏览器。</p><p class="sub"><a href="https://github.com/zhongkai/zhimo" target="_blank" rel="noreferrer">获取本机版 ↗</a>，解压后运行 <code>python3 server.py --open</code>，点「AI 续写」连接模型。</p><div class="actions">${btn("backup","备份当前手稿","ghost")}${btn("explore","先试写分支","primary")}</div>`);return;
+ }
+ if(offline||!cfg.hasKey){if(!background)settings(task==="explore");return;}
  if(busyRead){if(!background)feedback("正在等待模型响应。");return;}
  const w=p(),s=n(),finger=currentFingerprint(),compareKey=()=>comparisonBasis(w,s),childKey=compareKey();const token={};busyRead=token;
  if(!background)modal(task==="review"?"细读当前路径":"推演故事走向",'<p class="sub" role="status">正在阅读手稿和本路径引用的素材…</p><p class="sub">可以关闭窗口继续写作。稿件改动后，过期结果会自动舍弃。</p>');
@@ -419,7 +461,11 @@ async function askModel(task,background=false){
  if(C.fingerprint(w,s,state.assets)!==finger || task==="compare" && compareKey()!==childKey){if(show)D.close();if(!background)toast("手稿已经变化，请重新评读");return;}
  if(task==="review"){s.review={...result,key:finger};changed();if(show)reviewPanel();else if(!background)toast("细读完成，已保存到原场景");}
  else if(task==="compare"){for(const row of result.assessments){const child=w.nodes.find(x=>x.id===row.id);if(child)child.comparison={basis:childKey,row,model:result.model};}changed();if(show)sceneOptions();else toast("支线对读已保存");}
- else {for(const o of result.options){const child=C.scene(o.title,s.id,o.draft);child.plan=o;child.intent=o.move;w.nodes.push(child);}changed();if(show)sceneOptions();else toast("两案已存为支线，等待作者选择");}
+ else {
+   const fresh=result.options.map(o=>{const child=C.scene(o.title,s.id,o.draft);child.plan=o;child.intent=o.move;return child;});
+   w.nodes.push(...fresh);changed();
+   if(show)sceneOptions(fresh.map(child=>child.id));else toast("两案已存为支线，等待作者选择");
+ }
  side();reader();
  }catch(e){if(!background&&D.open&&dialogVersion===modalAt)modal("请求未完成",'<p class="feedback">'+esc(e.message)+'</p><div class="actions">'+btn("settings","检查模型设置")+btn("close","回到手稿","primary")+"</div>");else toast(e.message);}
  finally{busyRead=null;}
@@ -463,10 +509,13 @@ async function action(el){
  case "locate":{const x=visibleNotes[i];if(x)focusQuote(n().id,x.quote);break;}
  case "history":modal("抉择记录",p().decisions.length?p().decisions.slice().reverse().map(d=>{const s=p().nodes.find(x=>x.id===d.to);return '<div class="decision"><small class="minor">'+esc(new Date(d.at).toLocaleString("zh-CN"))+'</small><h3>'+esc(s?.title||"场景")+'</h3><p>'+esc(d.reason||"作者选入主线。")+'</p>'+btn("node","查看这一枝","minilink",attr("id",d.to))+'</div>';}).join(""):'<p class="empty">还没有择定过分支。比较两条走向并选入主线后，你的选择和理由会留在这里。</p>');break;
  case "newscene":newScene();break;
+ case "blank-draft":newScene(true);break;
+ case "compare-parent":go(id);sceneOptions();break;
  case "explore":sceneOptions();break;
- case "try":retainOptions();go(options[i].id);break;
+ case "try":retainOptions();openDraft(options[i].id);break;
  case "choose":{const o=options[i];choose(o.title,()=>{retainOptions();return o.id;});break;}
  case "choose-active":choose(n().title,()=>n().id);break;
+ case "choose-scene":{const scene=p().nodes.find(x=>x.id===id);if(scene)choose(scene.title,()=>id);break;}
  case "ai-explore":await askModel("explore");break;
  case "ai-compare":await askModel("compare");break;
  case "review":await reviewPanel();break;
