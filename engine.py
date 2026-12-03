@@ -3,12 +3,14 @@ import html
 import json
 import re
 import socket
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 MODES = {"oneapi", "compatible", "anthropic"}
-DEFAULT = {"mode": "oneapi", "base": "", "model": "gpt-6-sol"}
+MODEL_POLICY = json.loads((Path(__file__).resolve().parent / "web/model-policy.json").read_text(encoding="utf8"))
+DEFAULT = {"modelTimeout": MODEL_POLICY["defaultTimeout"], "jsonMode": "auto", "mode": "oneapi", "base": "", "model": "gpt-6-sol"}
 PLAN_KEYS = ("title", "move", "near", "later", "setup", "tradeoff", "draft")
 
 
@@ -87,26 +89,73 @@ def extra_body(value):
     return fields
 
 
+def model_preferences(config, previous=None):
+    previous = previous or DEFAULT
+    timeout = config.get("modelTimeout", previous.get("modelTimeout", DEFAULT["modelTimeout"]))
+    mode = config.get("jsonMode", previous.get("jsonMode", "auto"))
+    require(type(timeout) is int and MODEL_POLICY["minTimeout"] <= timeout <= MODEL_POLICY["maxTimeout"],
+            "等待时间须为 10 至 300 之间的整数秒。")
+    require(mode in ("auto", "prompt"), "请选择有效的 JSON 输出方式。")
+    return {"modelTimeout": timeout, "jsonMode": mode}
+
+
+class GatewayError(Problem):
+    def __init__(self, status, envelope):
+        detail = envelope.get("error", envelope) if isinstance(envelope, dict) else {}
+        if isinstance(detail, str):
+            detail = {"message": detail}
+        if not isinstance(detail, dict):
+            detail = {}
+        param, code, message = (str(detail.get(k) or "") for k in ("param", "code", "message"))
+        format_param = param in ("response_format", "response_format.type")
+        message = message[:4096]
+        unsupported = code in MODEL_POLICY["unsupportedCodes"] or re.search(
+            MODEL_POLICY["unsupportedReasonPattern"], message, re.I)
+        names_format = re.search(MODEL_POLICY["formatRejectionPattern"], message, re.I)
+        self.format_rejected = status in (400, 422) and bool(
+            (format_param and unsupported) or ((not param or format_param) and names_format))
+        field = param.split(".")[0]
+        where = ("涉及参数 " + field + "。") if field in MODEL_POLICY["publicParameters"] else ""
+        hint = MODEL_POLICY["statusHints"].get(str(status), "请检查服务地址与网关状态。")
+        super().__init__(f"网关返回 HTTP {status}。{where}{hint}", status if 400 <= status <= 599 else 502)
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
 
-def remote(url, headers=None, payload=None):
+def remote(url, headers=None, payload=None, *, timeout=60):
     body = json.dumps(payload, ensure_ascii=False).encode() if payload is not None else None
     req = Request(url, data=body, headers={"User-Agent": "ZhimoWritingDesk/1.0", "Accept": "application/json",
                                            **({"Content-Type":"application/json"} if body else {}), **(headers or {})})
     try:
-        with build_opener(NoRedirect()).open(req, timeout=60) as response:
+        with build_opener(NoRedirect()).open(req, timeout=timeout) as response:
             raw = response.read(4_000_001)
             require(len(raw) <= 4_000_000, "服务返回内容过大，请缩小请求。")
             return json.loads(raw)
     except HTTPError as exc:
-        hint = {401:"请检查 Key。", 403:"请检查模型或搜索权限。", 404:"请核对 Base URL 和模型 ID。",
-                429:"服务限流或额度不足，请稍后再试。"}.get(exc.code, "请检查服务地址与供应商状态。")
-        raise Problem(f"上游返回 HTTP {exc.code}。{hint}", 502) from None
-    except (ValueError, URLError, TimeoutError, socket.timeout, OSError):
-        raise Problem("未收到有效的服务响应。请检查网络、服务地址与模型配置。", 502) from None
+        try:
+            raw_error = exc.read(8192).decode("utf8", errors="replace")
+            try:
+                detail = json.loads(raw_error)
+            except ValueError:
+                detail = {"message": raw_error}
+        except (OSError, ValueError):
+            detail = {}
+        finally:
+            exc.close()
+        raise GatewayError(exc.code, detail) from None
+    except (TimeoutError, socket.timeout):
+        raise Problem(f"等待服务响应超过 {timeout} 秒。请稍后重试，或在模型设置中调长等待时间。", 504) from None
+    except URLError as exc:
+        if isinstance(exc.reason, (TimeoutError, socket.timeout)):
+            raise Problem(f"连接服务超过 {timeout} 秒。请检查网络或调长等待时间。", 504) from None
+        raise Problem("连接服务失败，请检查网络、证书和服务地址。", 502) from None
+    except ValueError:
+        raise Problem("服务返回了无法解析的 JSON，请核对接口地址与请求方式。", 502) from None
+    except OSError:
+        raise Problem("读取服务响应失败，请检查网络和服务地址。", 502) from None
 
 
 def context(state, project_id, node_id):
@@ -157,15 +206,36 @@ def model_call(config, key, task, ctx):
     url, model = model_url(config["base"], config["mode"]), config["model"]
     headers = extra_headers(config.get("extraHeaders", {}))
     fields = extra_body(config.get("extraBody", {}))
+    prefs = model_preferences(config)
+    timeout = prefs["modelTimeout"]
     try:
         if config["mode"] == "anthropic":
             result = remote(url, {**headers, "x-api-key":key, "anthropic-version":"2023-06-01"},
-                            {"max_tokens":4096, **fields, "model":model, "system":SYSTEM,"messages":[{"role":"user","content":user}]})
+                            {"max_tokens":4096, **fields, "model":model, "system":SYSTEM,"messages":[{"role":"user","content":user}]}, timeout=timeout)
+            if result.get("stop_reason") == "max_tokens":
+                raise Problem("模型输出达到 token 上限。请调高模型的输出额度后重试。", 502)
             answer = "".join(b["text"] for b in result["content"] if b.get("type") == "text")
         else:
-            result = remote(url, {**headers, "Authorization":"Bearer " + key},
-                            {**fields,"model":model,"messages":[{"role":"system","content":SYSTEM},{"role":"user","content":user}]})
-            answer = result["choices"][0]["message"]["content"]
+            headers["Authorization"] = "Bearer " + key
+            payload = {**fields, "model":model, "messages":[{"role":"system","content":SYSTEM},{"role":"user","content":user}]}
+            add_format = prefs["jsonMode"] == "auto" and "response_format" not in fields
+            if add_format:
+                payload["response_format"] = {"type":"json_object"}
+            try:
+                result = remote(url, headers, payload, timeout=timeout)
+            except GatewayError as exc:
+                if not (add_format and exc.format_rejected):
+                    raise
+                payload = {k:v for k,v in payload.items() if k != "response_format"}
+                result = remote(url, headers, payload, timeout=timeout)
+            choice = result["choices"][0]
+            if choice.get("finish_reason") == "length":
+                raise Problem("模型输出达到 token 上限。请调高模型的输出额度后重试。", 502)
+            answer = choice["message"]["content"]
+            if isinstance(answer, list):
+                answer = "".join(b["text"] for b in answer if b.get("type") == "text")
+        if not isinstance(answer, str) or not answer.strip():
+            raise Problem("模型没有返回可读取的正文，请检查模型的回复格式和输出额度。", 502)
         obj = json.loads(re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", answer.strip(), flags=re.I))
         if task == "compare":
             rows = obj["assessments"]
@@ -212,6 +282,8 @@ def model_call(config, key, task, ctx):
                     arcs.append({**{k:arc[k] for k in ("character","low","high")},"points":points})
             return {"notes":notes, "arcs":arcs}
         raise ValueError
+    except json.JSONDecodeError:
+        raise Problem("模型已回复，但正文不是有效 JSON。请检查 JSON 输出方式或所选模型。", 502) from None
     except (ValueError, TypeError, KeyError, IndexError, AttributeError):
         return invalid()
 

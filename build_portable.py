@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
-from engine import SYSTEM, TASKS
+from engine import MODEL_POLICY, SYSTEM, TASKS
 
 ROOT = Path(__file__).resolve().parent
 web = ROOT / "web"
@@ -13,7 +13,7 @@ def read(name):
 def build():
     doc = read("index.html").replace('<link rel="stylesheet" href="style.css">', "<style>"+read("style.css")+"</style>")
     bundle = json.dumps({"seed":json.loads(read("seed.json")), "models":json.loads(read("models.json")),
-                         "prompts":{"system":SYSTEM,"tasks":TASKS}}, ensure_ascii=False)
+                         "modelPolicy":MODEL_POLICY, "prompts":{"system":SYSTEM,"tasks":TASKS}}, ensure_ascii=False)
     doc = doc.replace('<script src="core.js"></script>',"<script>window.ZHIMO_BUNDLE="+bundle.replace("</","<\\/")+";</script>\n<script>"+read("core.js")+"</script>")
     # An inline script must not contain an HTML closing script tag, even inside JS strings.
     editor = read("editor.js").replace("</script", "<\\/script").replace("</SCRIPT", "<\\/SCRIPT")

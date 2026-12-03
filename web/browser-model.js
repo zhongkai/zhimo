@@ -2,6 +2,7 @@
 
 // Included in the portable build. The local Python server uses its own adapters.
 const BrowserModel = (() => {
+  const policy = typeof module !== "undefined" && module.exports ? require("./model-policy.json") : globalThis.ZHIMO_BUNDLE?.modelPolicy;
   const storageKey = "zhimo.browser-model.v1";
   const modes = ["oneapi", "compatible", "anthropic"];
   const planFields = ["move", "near", "later", "setup", "tradeoff"];
@@ -48,10 +49,16 @@ const BrowserModel = (() => {
     check(model && model.length <= 200, "请填写模型 ID。");
     const extraHeaders = body.extraHeaders ?? (same ? previous.extraHeaders : {});
     headerFields(extraHeaders);
-    const extraBody = body.extraBody ?? {};
+    const previousModel = same && model === previous.model ? previous : {};
+    const modelTimeout = body.modelTimeout === undefined ? previousModel.modelTimeout ?? policy.defaultTimeout : body.modelTimeout;
+    const jsonMode = body.jsonMode === undefined ? previousModel.jsonMode ?? "auto" : body.jsonMode;
+    check(Number.isInteger(modelTimeout) && modelTimeout >= policy.minTimeout && modelTimeout <= policy.maxTimeout,
+      "等待时间须为 10 至 300 之间的整数秒。");
+    check(["auto","prompt"].includes(jsonMode), "请选择有效的 JSON 输出方式。");
+    const extraBody = body.extraBody === undefined ? previousModel.extraBody ?? {} : body.extraBody;
     check(object(extraBody) && !["model","messages","system","stream"].some(k => Object.hasOwn(extraBody,k)),
       "额外请求体须为 JSON 对象；model、messages、system、stream 由枝墨填写。");
-    return {base:body.base.trim(), mode:body.mode, model, key, extraHeaders, extraBody};
+    return {base:body.base.trim(), mode:body.mode, model, key, extraHeaders, extraBody, modelTimeout, jsonMode};
   }
   const bytes64 = bytes => btoa(Array.from(bytes, b => String.fromCharCode(b)).join(""));
   const from64 = value => Uint8Array.from(atob(value), ch => ch.charCodeAt(0));
@@ -64,6 +71,7 @@ const BrowserModel = (() => {
     let active = null, cipherKey = null, salt = null, revision = 0;
     const info = () => ({mode:active?.mode || "oneapi",base:active?.base || "",model:active?.model || "gpt-6-sol",
       hasKey:!!active, hasExtraHeaders:!!active && Object.keys(active.extraHeaders).length>0,
+      modelTimeout:active?.modelTimeout ?? policy.defaultTimeout, jsonMode:active?.jsonMode ?? "auto",
       extraBody:active?.extraBody || {}, remembered:!!cipherKey});
     return {
       info, locked:() => !active && !!store.getItem(storageKey),
@@ -157,6 +165,46 @@ const BrowserModel = (() => {
     }
     return {notes,arcs};
   }
+  function gatewayError(status, envelope) {
+    const detail = envelope?.error ?? envelope;
+    const param = String(detail?.param ?? ""), code = detail?.code;
+    const message = typeof detail === "string" ? detail : String(detail?.message ?? "");
+    const field = param.split(".")[0];
+    const where = policy.publicParameters.includes(field) ? "涉及参数 "+field+"。" : "";
+    const error = Error("网关返回 HTTP "+status+"。"+where+(policy.statusHints[status] ?? "请检查服务地址与网关状态。"));
+    const formatParam = ["response_format","response_format.type"].includes(param);
+    error.formatRejected = [400,422].includes(status) && (
+      (formatParam && (policy.unsupportedCodes.includes(code) || new RegExp(policy.unsupportedReasonPattern,"i").test(message.slice(0,4096)))) ||
+      ((formatParam || !param) && new RegExp(policy.formatRejectionPattern,"i").test(message.slice(0,4096))));
+    return error;
+  }
+  async function send(url, headers, payload, timeout) {
+    const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),timeout*1000);
+    try {
+      let reply;
+      try {
+        reply=await fetch(url,{method:"POST",mode:"cors",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",
+          cache:"no-store",headers,body:JSON.stringify(payload),signal:controller.signal});
+      } catch {
+        const error=Error("浏览器未能读取模型响应。请先核对 HTTPS 地址和网络。使用内网网关时，请确认当前设备已连入内网。网关的跨域策略也可能导致此错误。");
+        error.preflightHeaders=Array.from(headers.keys());
+        throw error;
+      }
+      if(!reply.ok){
+        let detail;
+        try {
+          const raw=(await reply.text()).slice(0,8192);
+          try { detail=JSON.parse(raw); } catch { detail={message:raw}; }
+        } catch { /* Some gateways only return an HTTP status. */ }
+        throw gatewayError(reply.status,detail);
+      }
+      try { return await reply.json(); }
+      catch { throw Error("服务返回了无法解析的 JSON，请核对接口地址与请求方式。"); }
+    } catch(error) {
+      if(controller.signal.aborted) throw Error("等待模型响应超过 "+timeout+" 秒。可在高级请求参数中调长等待时间。");
+      throw error;
+    } finally { clearTimeout(timer); }
+  }
   async function request(cfg,task,ctx,prompts) {
     const url=address(cfg.base,cfg.mode), headers=headerFields(cfg.extraHeaders);
     const user=prompts.tasks[task]+"\n以下是手稿和资料的 JSON：\n"+JSON.stringify(ctx);
@@ -168,27 +216,26 @@ const BrowserModel = (() => {
       headers.set("anthropic-dangerous-direct-browser-access","true");
       payload.system=prompts.system; payload.max_tokens ??= 4096;
     } else { headers.set("Authorization","Bearer "+cfg.key); messages.unshift({role:"system",content:prompts.system}); }
-    const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),60000);
-    try {
-      let reply;
-      try {
-        reply=await fetch(url,{method:"POST",mode:"cors",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",
-          cache:"no-store",headers,body:JSON.stringify(payload),signal:controller.signal});
-      } catch (e) {
-        if(controller.signal.aborted) throw Error("模型请求超过 60 秒，请稍后重试。");
-        const error=Error("浏览器未能读取模型响应。请先核对 HTTPS 地址和网络。使用内网网关时，请确认当前设备已连入内网。网关的跨域策略也可能导致此错误。");
-        error.preflightHeaders=Array.from(headers.keys());
-        throw error;
-      }
-      check(reply.ok, "模型网关返回 HTTP "+reply.status+"。请核对地址、模型权限、Key 和额度。");
-      let wire, answer, obj;
-      try {
-        wire=await reply.json();
-        answer=cfg.mode==="anthropic"?wire.content.filter(b=>b.type==="text").map(b=>b.text).join(""):wire.choices[0].message.content;
-        obj=JSON.parse(answer.trim().replace(/^\s*```(?:json)?\s*|\s*```\s*$/gi,""));
-      } catch {throw Error(controller.signal.aborted?"模型响应超时。":invalid);}
-      return {...result(task,obj,ctx),model:cfg.model,scenes:ctx.scenes.length};
-    } finally {clearTimeout(timer);}
+    const addFormat=cfg.mode!=="anthropic" && cfg.jsonMode==="auto" && !Object.hasOwn(payload,"response_format");
+    if(addFormat) payload.response_format={type:"json_object"};
+    let wire;
+    try { wire=await send(url,headers,payload,cfg.modelTimeout); }
+    catch(error) {
+      if(!addFormat || !error.formatRejected) throw error;
+      delete payload.response_format;
+      wire=await send(url,headers,payload,cfg.modelTimeout);
+    }
+    const anthropic=cfg.mode==="anthropic", choice=wire?.choices?.[0];
+    if(anthropic ? wire?.stop_reason==="max_tokens" : choice?.finish_reason==="length"){
+      throw Error("模型输出达到 token 上限。请调高模型的输出额度后重试。");
+    }
+    const content=anthropic?wire?.content:choice?.message?.content;
+    const answer=Array.isArray(content)?content.filter(b=>b?.type==="text" && typeof b.text==="string").map(b=>b.text).join(""):content;
+    check(typeof answer==="string" && answer.trim(),"模型没有返回可读取的正文，请检查模型的回复格式和输出额度。");
+    let obj;
+    try { obj=JSON.parse(answer.trim().replace(/^\s*```(?:json)?\s*|\s*```\s*$/gi,"")); }
+    catch { throw Error("模型已回复，但正文不是有效 JSON。请检查 JSON 输出方式或所选模型。"); }
+    return {...result(task,obj,ctx),model:cfg.model,scenes:ctx.scenes.length};
   }
   return {session,context,result,storageKey};
 })();

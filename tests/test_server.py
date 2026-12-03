@@ -8,11 +8,12 @@ import sys
 import tempfile
 import types
 import unittest
+from urllib.error import HTTPError, URLError
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from engine import Problem, context, endpoint, model_call, search_web
+from engine import GatewayError, Problem, context, endpoint, model_call, search_web
 from server import Desk, Handler, validate
 
 
@@ -104,7 +105,7 @@ class WritingDeskTest(unittest.TestCase):
         self.assertEqual(headers["Content-Type"], "application/json")
         self.assertEqual(json.loads(headers["writer_context"]), identity)
         payload = json.loads(raw_body)
-        self.assertEqual(payload, {**fields,"model":"custom-test","messages":payload["messages"]})
+        self.assertEqual(payload, {**fields,"model":"custom-test","messages":payload["messages"],"response_format":{"type":"json_object"}})
         self.assertEqual([m["role"] for m in payload["messages"]], ["system","user"])
 
     def test_extension_scope_lifetime_and_clearing(self):
@@ -145,6 +146,70 @@ class WritingDeskTest(unittest.TestCase):
         self.assertEqual(url,self.cfg["base"]+"/chat/completions")
         self.assertEqual(json.loads(headers["writer_context"]),{"username":"env-writer"})
         self.assertEqual(payload["thinking"],{"type":"disable"})
+
+    def test_auto_json_falls_back_only_for_an_explicit_format_rejection(self):
+        wire = {"choices":[{"message":{"content":[{"type":"text","text":json.dumps({"notes":[self.note()]})}]}}]}
+        detail = {"error":{"param":"response_format","code":"unsupported_parameter","message":self.key}}
+        refused = GatewayError(400,detail)
+        cfg = {**self.cfg,"modelTimeout":165,"extraBody":{"thinking":{"type":"provider-option"}}}
+        with patch("engine.remote", side_effect=[refused,wire]) as send:
+            result = model_call(cfg,self.key,"review",self.ctx)
+        self.assertEqual(result["notes"],[self.note()])
+        first,second = send.call_args_list
+        self.assertEqual(first.args[2]["response_format"],{"type":"json_object"})
+        self.assertEqual(second.args[2],{k:v for k,v in first.args[2].items() if k!="response_format"})
+        self.assertEqual(first.kwargs,second.kwargs)
+        self.assertEqual(second.kwargs["timeout"],165)
+        self.assertNotIn(self.key,str(refused))
+        for status in (400,401,403,422,429,503):
+            with self.subTest(status=status), patch("engine.remote",side_effect=GatewayError(status,{"error":{"param":"thinking","message":"unsupported parameter: response_format"}})) as send:
+                with self.assertRaises(Problem) as err:
+                    model_call(cfg,self.key,"review",self.ctx)
+                self.assertEqual(send.call_count,1)
+                self.assertEqual(err.exception.status,status)
+        schema = {"type":"json_schema","json_schema":{"name":"writer"}}
+        for change,expected in (({"jsonMode":"prompt"},None),({"extraBody":{"response_format":schema}},schema),({"mode":"anthropic"},None)):
+            with self.subTest(change=change), patch("engine.remote", side_effect=refused) as send:
+                with self.assertRaises(Problem):
+                    model_call({**cfg,**change},self.key,"review",self.ctx)
+                self.assertEqual(send.call_count,1)
+                self.assertEqual(send.call_args.args[2].get("response_format"),expected)
+
+    def test_existing_profile_gets_defaults_without_replacing_the_saved_request_body(self):
+        legacy = {**self.cfg,"extraBody":{"response_format":{"type":"json_object"}}}
+        with self.desk.connect() as db:
+            db.execute("INSERT OR REPLACE INTO prefs VALUES (1,?)",(json.dumps(legacy),))
+        settings = Desk(Path(self.temp.name)).settings()
+        self.assertEqual((settings["jsonMode"],settings["modelTimeout"]),("auto",120))
+        self.assertEqual(settings["extraBody"],legacy["extraBody"])
+        self.assertFalse(settings["hasKey"])
+
+    def test_timeout_and_bad_parameters_reach_local_ui_without_secrets(self):
+        self.desk.configure({**self.cfg,"key":self.key,"modelTimeout":155,"jsonMode":"prompt"})
+        old = Desk(Path(self.temp.name)).settings()
+        self.assertEqual((old["modelTimeout"],old["jsonMode"]),(155,"prompt"))
+        for cfg in ({"modelTimeout":True},{"modelTimeout":9},{"modelTimeout":301},{"jsonMode":"invalid"}):
+            with self.assertRaises(Problem):
+                self.desk.configure({**self.cfg,**cfg})
+        self.assertEqual(self.desk.configure(self.cfg)["modelTimeout"],155)
+        body = {"task":"review","project":"fog","scene":"s4","revision":0}
+        errbody = json.dumps({"error":{"param":"thinking.type","message":self.key}}).encode()
+        upstream = HTTPError(self.cfg["base"],422,"",{},io.BytesIO(errbody))
+        for error,status,phrase in ((upstream,422,"thinking"),(TimeoutError(),504,"155"),(URLError(TimeoutError()),504,"155")):
+            with patch("engine.build_opener") as opener:
+                opener.return_value.open.side_effect = error
+                code,raw = self.http("/api/read",body)
+                self.assertEqual(code,status)
+                msg=json.loads(raw)["error"]
+                self.assertIn(phrase,msg)
+                self.assertNotIn(self.key,msg)
+                self.assertEqual(opener.return_value.open.call_count,1)
+        for reason,content,phrase in (("length","partial","token"),("stop","oops","JSON"),("stop",'{"notes":[]}',"原文")):
+            with patch("engine.remote",return_value={"choices":[{"finish_reason":reason,"message":{"content":content}}]}) as send:
+                status,raw=self.http("/api/read",body)
+                self.assertEqual(status,502)
+                self.assertIn(phrase,json.loads(raw)["error"])
+                self.assertEqual(send.call_count,1)
 
     def test_model_adapters_and_evidence(self):
         notes=[self.note(),{**self.note(),"quote":"不存在的句子。"}]

@@ -74,3 +74,58 @@ test("cross-origin connection hints contain only actual header names and stay ou
   stub.mock.mockImplementation(async()=>new Response(null,{status:401}));
   await assert.rejects(tab.read("explore",ctx,prompts),err=>err.message.includes("401")&&!err.preflightHeaders);
 });
+
+test("automatic JSON negotiation retries once and preserves all user fields",async t=>{
+  const tab=app.session(storage()); await tab.save({...config,modelTimeout:155},false);
+  const sent=[];
+  t.mock.method(globalThis,"fetch",async(url,req)=>{
+    sent.push(JSON.parse(req.body));
+    if(sent.length===1) return new Response("Unsupported parameter: 'response_format'",{status:422});
+    return Response.json({choices:[{message:{content:[{type:"text",text:JSON.stringify({options})}]}}]});
+  });
+  assert.equal((await tab.read("explore",ctx,prompts)).options.length,2);
+  assert.equal(sent.length,2);
+  const {response_format,...expected}=sent[0];
+  assert.deepEqual(response_format,{type:"json_object"});
+  assert.deepEqual(sent[1],expected);
+  assert.deepEqual(sent[1].thinking,config.extraBody.thinking);
+});
+
+test("manual parameters, prompt mode, Anthropic and unrelated failures send one request",async t=>{
+  const tab=app.session(storage()), schema={type:"json_schema",json_schema:{name:"writer"}};
+  let sent,reply;
+  t.mock.method(globalThis,"fetch",async(url,req)=>{sent.push(JSON.parse(req.body));return reply;});
+  for(const [cfg,status,param] of [
+    [{extraBody:{response_format:schema}},400,"response_format"],[{jsonMode:"prompt"},422,"response_format"],
+    [{mode:"anthropic"},400,"response_format"],[{},400,"thinking"],[{},401,"response_format"],
+    [{},403,"response_format"],[{},429,"response_format"],[{},503,"response_format"],[{},400,""]
+  ]){
+    sent=[];reply=Response.json({error:{param,code:"unsupported_parameter",message:config.key}},{status});
+    await tab.save({...config,jsonMode:"auto",...cfg},false);
+    await assert.rejects(tab.read("explore",ctx,prompts),e=>e.message.includes(String(status))&&!e.message.includes(config.key));
+    assert.equal(sent.length,1);
+    if(cfg.jsonMode==="prompt"||cfg.mode==="anthropic")assert.equal(sent[0].response_format,undefined);
+    if(cfg.extraBody)assert.deepEqual(sent[0].response_format,schema);
+  }
+  for(const [cause,content,hint] of [["length","partial",/token/],["stop","oops",/JSON/],["stop","{}",/完整方案/]]){
+    sent=[];reply=Response.json({choices:[{finish_reason:cause,message:{content}}]});
+    await assert.rejects(tab.read("explore",ctx,prompts),hint);assert.equal(sent.length,1);
+  }
+});
+
+test("custom wait survives encrypted reload and an elapsed timer sends no second request",async t=>{
+  const store=storage(),tab=app.session(store);
+  await tab.save({...config,modelTimeout:175,jsonMode:"prompt"},true,"fixture passphrase");
+  const fresh=app.session(store);await fresh.unlock("fixture passphrase");
+  assert.equal(fresh.info().modelTimeout,175);assert.equal(fresh.info().jsonMode,"prompt");
+  for(const bad of [{modelTimeout:9},{modelTimeout:"10"},{modelTimeout:301},{jsonMode:"invalid"}]){
+    await assert.rejects(fresh.save({...config,...bad},false));
+  }
+  let wait;
+  t.mock.method(globalThis,"setTimeout",(fire,ms)=>{wait=ms;queueMicrotask(fire);return 1;});
+  const fetch=t.mock.method(globalThis,"fetch",async(url,{signal})=>new Promise((resolve,reject)=>{
+    signal.addEventListener("abort",()=>reject(Error("aborted")),{once:true});
+  }));
+  await assert.rejects(fresh.read("explore",ctx,prompts),/175 秒/);
+  assert.equal(wait,175000);assert.equal(fetch.mock.callCount(),1);
+});

@@ -409,8 +409,10 @@ function settings(pendingTask=""){
  <label class="autocheck"><input id="remember-model" type="checkbox" ${cfg.remembered?"checked":""}> 记住在此浏览器（加密保存）</label>
  <label id="pass-wrap" style="display:none">本机解锁口令<input id="vault-pass" type="password" autocomplete="new-password" minlength="8" placeholder="至少 8 位"><small>模型配置加密保存在本浏览器，下次打开时用此口令解锁。口令不会保存。</small></label>`:""}
  <details id="gateway-options"><summary>高级请求参数</summary>
+ ${webDirect||cfg.modelTimeout!==undefined?`<label>等待模型响应（秒）<input id="model-timeout" type="number" min="10" max="300" step="1" required></label>
+ <label id="json-mode-wrap">JSON 输出方式<select id="json-mode"><option value="auto">自动适配</option><option value="prompt">仅用提示词</option></select><small>自动模式先请求 JSON 输出。网关明确拒绝该格式时，枝墨用提示词再请求一次。额外请求体中的 response_format 优先。</small></label>`:`<p class="sub">当前本机进程仍使用旧版参数。下次重启后可设置等待时间和 JSON 输出方式。</p>`}
  <label>额外请求头（JSON）<textarea id="extra-headers" spellcheck="false" autocomplete="off"></textarea><small id="headers-hint"></small></label>
- <label>额外请求体（JSON）<textarea id="extra-body" spellcheck="false" placeholder='{"temperature": 0.7}'></textarea><small>按顶层字段合并，保留嵌套 JSON。普通推理参数随当前模型配置使用。</small></label></details>
+ <label>额外请求体（JSON）<textarea id="extra-body" spellcheck="false" placeholder='{"temperature": 0.7}'></textarea><small>按顶层字段合并，保留嵌套 JSON。通常可留空。thinking 等参数按当前模型文档填写，枝墨会原样发送。</small></label></details>
  ${webDirect?"":`<label>Brave Search Key（全网检索，可选）<input id="brave-key" type="password" autocomplete="new-password" placeholder="${cfg.hasBrave?"已配置，留空沿用":"维基百科无需 Key"}"></label><p class="sub">Key 只保留在本机服务进程内。${taskLabel?"将向所选模型发送当前故事路径和引用素材。":"模型 Key 绑定请求方式和地址。"}</p>`}<div class="feedback" role="status"></div><div class="actions">${btn("forget",webDirect?"清除浏览器模型配置":"清除当前凭据","ghost")}<button class="primary" type="submit">${taskLabel?"保存并"+taskLabel:"保存设置"}</button></div></form>`);
  if(webDirect){
    $("#remember-model").onchange=e=>{
@@ -434,7 +436,13 @@ function settings(pendingTask=""){
      lastAddress=address;
    }
    if(profile!==lastProfile){
-     const fields=same&&model.value.trim()===cfg.model?cfg.extraBody:null;
+     const current=same&&model.value.trim()===cfg.model;
+     const fields=current?cfg.extraBody:null;
+     if($("#model-timeout")){
+       $("#model-timeout").value=current?(cfg.modelTimeout??120):120;
+       $("#json-mode").value=current?(cfg.jsonMode??"auto"):"auto";
+       $("#json-mode-wrap").style.display=mode.value==="anthropic"?"none":"";
+     }
      $("#extra-body").value=fields&&Object.keys(fields).length?JSON.stringify(fields,null,2):"";
      lastProfile=profile;
    }
@@ -453,6 +461,10 @@ function settings(pendingTask=""){
  const formVersion=dialogVersion;
  const submit=e.target.querySelector('[type="submit"]');submit.disabled=true;
  try{
+   if($("#model-timeout")){
+     body.modelTimeout=Number($("#model-timeout").value);
+     body.jsonMode=$("#json-mode").value;
+   }
    if($("#extra-headers").value.trim())body.extraHeaders=jsonField("#extra-headers","额外请求头");
    body.extraBody=jsonField("#extra-body","额外请求体");
    cfg=webDirect?await webSession.save(body,$("#remember-model").checked,$("#vault-pass").value):await api("/api/settings",body);

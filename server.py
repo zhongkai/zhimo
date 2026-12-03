@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import webbrowser
 
 from engine import (DEFAULT, MODES, Problem, context, endpoint, extra_body, extra_headers,
-                    model_call, model_url, require, search_web, short)
+                    model_call, model_preferences, model_url, require, search_web, short)
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
@@ -86,6 +86,7 @@ class Desk:
                 self.gateway_headers[scope] = headers
                 same = all(self.config.get(k) == v for k,v in env.items())
                 env["extraBody"] = self.config.get("extraBody", {}) if same else {}
+                env.update(model_preferences({}, self.config if same else DEFAULT))
                 if "ZHIMO_ONEAPI_BODY" in os.environ:
                     env["extraBody"] = extra_body(json.loads(os.environ["ZHIMO_ONEAPI_BODY"]))
             except ValueError:
@@ -144,6 +145,7 @@ class Desk:
                 secrets[name] = value
         with self.lock:
             same = all(self.config.get(k) == v for k,v in cfg.items())
+            cfg.update(model_preferences(body, self.config if same else DEFAULT))
             if fields is None:
                 fields = self.config.get("extraBody", {}) if same else {}
             cfg["extraBody"] = fields

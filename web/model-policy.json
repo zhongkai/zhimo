@@ -1,0 +1,34 @@
+{
+  "defaultTimeout": 120,
+  "minTimeout": 10,
+  "maxTimeout": 300,
+  "statusHints": {
+    "400": "请检查模型 ID、必需的请求头及额外请求体。",
+    "401": "请核对当前地址使用的 Key。",
+    "403": "请检查模型权限及网关要求的身份请求头。",
+    "404": "请核对接口地址和模型 ID。",
+    "422": "请检查模型是否支持所填参数及其取值。",
+    "429": "服务限流或额度不足，请稍后再试。",
+    "503": "模型或网关暂不可用，可稍后重试。"
+  },
+  "publicParameters": [
+    "response_format",
+    "thinking",
+    "reasoning_effort",
+    "temperature",
+    "max_tokens",
+    "max_completion_tokens",
+    "top_p",
+    "model",
+    "messages"
+  ],
+  "unsupportedCodes": [
+    "unsupported_parameter",
+    "unknown_parameter",
+    "unrecognized_parameter",
+    "unsupported_value",
+    "not_supported"
+  ],
+  "formatRejectionPattern": "(?:unknown|unrecognized|unexpected|unsupported|not supported|不支持|不认识的)\\s*(?:(?:request |additional )?(?:field|argument|parameter|property|keyword|参数|字段)\\s*)?[:：=\\s'\"`]*\\bresponse_format\\b|\\bresponse_format(?:\\.type)?\\b['\"`\\s:]*(?:(?:is|are)\\s+)?(?:not supported|unsupported|not permitted|unrecognized|unknown|不支持)|(?:does not support|不支持)\\s*['\"`]*(?:the\\s+)?(?:response_format|json_object)\\b|\\bresponse_format\\b['\\x22\\s]+of type ['\\x22]json_object['\\x22] is not supported",
+  "unsupportedReasonPattern": "\\b(?:unsupported|unrecognized|unknown|not supported|does not support|not permitted)\\b|不支持"
+}
