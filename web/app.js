@@ -376,11 +376,19 @@ function researchPane(){
  }catch(err){if(run===searchRun&&view==="research")$("#search-info").innerHTML=esc(err.message)+'　<a target="_blank" rel="noreferrer" href="https://www.bing.com/search?q='+encodeURIComponent(query)+'">在浏览器检索 ↗</a>';}
  };
 }
+function gatewayNotice(headerNames){
+ const origin=esc(location.origin);
+ const headers=headerNames
+   ? "本次请求的 <code>Access-Control-Allow-Headers</code> 应包含 <code>"+esc(headerNames.join(", "))+"</code>。"
+   : "在 <code>Access-Control-Allow-Headers</code> 中列出允许的请求头。One API 和 OpenAI 兼容接口需要 <code>Authorization, Content-Type</code>。Anthropic 需要 <code>Content-Type, x-api-key, anthropic-version, anthropic-dangerous-direct-browser-access</code>。使用额外请求头时，也要放行对应的头名。";
+ return `<section aria-label="网页版模型连接条件"><p><strong>网页版直连需要网关允许跨域。</strong> 请先确认网关允许来源 <code>${origin}</code>。即使 curl 能用，浏览器也需要这项许可。网关未放行时，可以<a href="https://github.com/zhongkai/zhimo#打开就能试" target="_blank" rel="noreferrer">使用本机版</a>。</p>
+ <details${headerNames?" open":""}><summary>给网关管理员的 CORS 配置</summary><p class="sub">让网关直接响应无需 Key 的 <code>OPTIONS</code> 预检，并返回 <code>Access-Control-Allow-Methods: POST</code>。${headers} 预检和实际请求的响应（含错误响应）都应返回 <code>Access-Control-Allow-Origin: ${origin}</code>。这些是网关的响应设置，页面中的「额外请求头」只用于发给模型的请求。</p></details></section>`;
+}
 function settings(pendingTask=""){
  const taskLabel={explore:"续写",review:"细读",compare:"对读"}[pendingTask];
  if(offline && !webDirect){modal("模型设置",`<p class="prewrap">当前是便携版，稿件保存在这个浏览器。模型调用和 Brave 全网搜索由本机服务转发。</p><p class="sub"><a href="https://github.com/zhongkai/zhimo" target="_blank" rel="noreferrer">下载完整项目</a>，解压后双击「打开枝墨.command」，或运行 <code>python3 server.py --open</code>。第一次打开后可在这里选择 One API 或 BYOK，填写地址、模型 ID 和自己的 Key。</p><div class="actions">${btn("backup","备份便携版手稿")}${btn("close","知道了","primary")}</div>`);return;}
  if(webDirect && webSession.locked()){
-   modal("解锁此浏览器的模型配置",`<form id="unlock-form" class="form"><label>本机解锁口令<input type="password" name="pass" autocomplete="off" required></label>
+   modal("解锁此浏览器的模型配置",`<form id="unlock-form" class="form">${gatewayNotice()}<label>本机解锁口令<input type="password" name="pass" autocomplete="off" required></label>
    <p class="sub">此浏览器已记住加密配置。解锁后可以继续使用原来的模型。</p><div class="feedback" role="status"></div>
    <div class="actions">${btn("forget","清除已保存的模型配置","ghost")}<button class="primary" type="submit">${taskLabel?"解锁并"+taskLabel:"解锁设置"}</button></div></form>`);
    const form=$("#unlock-form"),version=dialogVersion;
@@ -392,7 +400,7 @@ function settings(pendingTask=""){
      }catch(err){feedback(err.message);}finally{submit.disabled=false;}
    };return;
  }
- modal(webDirect?"连接自己的模型":"模型与检索设置",`<form id="provider-form" class="form"><label>请求方式<select id="mode"><option value="oneapi">One API 网关</option><option value="compatible">BYOK · OpenAI 兼容接口</option><option value="anthropic">BYOK · Anthropic Messages</option></select></label>
+ modal(webDirect?"连接自己的模型":"模型与检索设置",`<form id="provider-form" class="form">${webDirect?gatewayNotice():""}<label>请求方式<select id="mode"><option value="oneapi">One API 网关</option><option value="compatible">BYOK · OpenAI 兼容接口</option><option value="anthropic">BYOK · Anthropic Messages</option></select></label>
  <label>服务地址（API 根地址或完整接口地址）<input id="base" autocomplete="off" value="${esc(cfg.base)}" placeholder="https://你的网关/v1"></label>
  <label id="catalog-wrap">网关模型<select id="catalog">${models.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join("")}<option value="">自定义 / 部署别名</option></select></label>
  <label>实际请求的模型 ID<input id="model-id" required value="${esc(cfg.model)}" maxlength="200"></label>
@@ -403,7 +411,7 @@ function settings(pendingTask=""){
  <details id="gateway-options"><summary>高级请求参数</summary>
  <label>额外请求头（JSON）<textarea id="extra-headers" spellcheck="false" autocomplete="off"></textarea><small id="headers-hint"></small></label>
  <label>额外请求体（JSON）<textarea id="extra-body" spellcheck="false" placeholder='{"temperature": 0.7}'></textarea><small>按顶层字段合并，保留嵌套 JSON。普通推理参数随当前模型配置使用。</small></label></details>
- ${webDirect?'<p class="sub">网关需允许此站点跨域访问。如网关仅支持服务端调用，可使用本机版。</p>':`<label>Brave Search Key（全网检索，可选）<input id="brave-key" type="password" autocomplete="new-password" placeholder="${cfg.hasBrave?"已配置，留空沿用":"维基百科无需 Key"}"></label><p class="sub">Key 只保留在本机服务进程内。${taskLabel?"将向所选模型发送当前故事路径和引用素材。":"模型 Key 绑定请求方式和地址。"}</p>`}<div class="feedback" role="status"></div><div class="actions">${btn("forget",webDirect?"清除浏览器模型配置":"清除当前凭据","ghost")}<button class="primary" type="submit">${taskLabel?"保存并"+taskLabel:"保存设置"}</button></div></form>`);
+ ${webDirect?"":`<label>Brave Search Key（全网检索，可选）<input id="brave-key" type="password" autocomplete="new-password" placeholder="${cfg.hasBrave?"已配置，留空沿用":"维基百科无需 Key"}"></label><p class="sub">Key 只保留在本机服务进程内。${taskLabel?"将向所选模型发送当前故事路径和引用素材。":"模型 Key 绑定请求方式和地址。"}</p>`}<div class="feedback" role="status"></div><div class="actions">${btn("forget",webDirect?"清除浏览器模型配置":"清除当前凭据","ghost")}<button class="primary" type="submit">${taskLabel?"保存并"+taskLabel:"保存设置"}</button></div></form>`);
  if(webDirect){
    $("#remember-model").onchange=e=>{
      const needsPass=e.target.checked&&!cfg.remembered;
@@ -523,7 +531,7 @@ async function askModel(task,background=false){
    if(show)sceneOptions(fresh.map(child=>child.id));else toast("两案已存为支线，等待作者选择");
  }
  side();reader();
- }catch(e){if(!background&&D.open&&dialogVersion===modalAt)modal("请求未完成",'<p class="feedback">'+esc(e.message)+'</p><div class="actions">'+btn("settings","检查模型设置")+btn("close","回到手稿","primary")+"</div>");else toast(e.message);}
+ }catch(e){if(!background&&D.open&&dialogVersion===modalAt)modal("请求未完成",'<p class="feedback">'+esc(e.message)+'</p>'+(webDirect&&e.preflightHeaders?gatewayNotice(e.preflightHeaders):"")+'<div class="actions">'+btn("settings","检查模型设置")+btn("close","回到手稿","primary")+"</div>");else toast(e.message);}
  finally{busyRead=null;}
 }
 function point(id){

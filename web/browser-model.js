@@ -176,7 +176,9 @@ const BrowserModel = (() => {
           cache:"no-store",headers,body:JSON.stringify(payload),signal:controller.signal});
       } catch (e) {
         if(controller.signal.aborted) throw Error("模型请求超过 60 秒，请稍后重试。");
-        throw Error("浏览器未能读取模型响应。请核对网络、HTTPS 地址和网关的 CORS 设置，允许来源 "+location.origin+" 及请求头 "+Array.from(headers.keys()).join("、")+"。也可使用本机版。");
+        const error=Error("浏览器未能读取模型响应。请先核对 HTTPS 地址和网络。使用内网网关时，请确认当前设备已连入内网。网关的跨域策略也可能导致此错误。");
+        error.preflightHeaders=Array.from(headers.keys());
+        throw error;
       }
       check(reply.ok, "模型网关返回 HTTP "+reply.status+"。请核对地址、模型权限、Key 和额度。");
       let wire, answer, obj;

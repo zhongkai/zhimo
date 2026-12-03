@@ -61,3 +61,16 @@ test("comparisons use only actual candidate IDs and sanitize model results",()=>
   assert.throws(()=>app.result("compare",{assessments:[assessments[0],assessments[0]]},compare));
   assert.throws(()=>app.result("explore",{options:[{},{}]},ctx));
 });
+
+test("cross-origin connection hints contain only actual header names and stay out of HTTP errors",async t=>{
+  const tab=app.session(storage());await tab.save(config,false);
+  const stub=t.mock.method(globalThis,"fetch",async()=>{throw new TypeError("Failed to fetch");});
+  await assert.rejects(tab.read("explore",ctx,prompts),err=>{
+    assert.deepEqual(err.preflightHeaders.sort(),["authorization","content-type","writer_context"]);
+    assert.match(err.message,/跨域/);
+    for(const value of [config.key,config.extraHeaders.writer_context.username])assert.ok(!JSON.stringify(err).includes(value)&&!err.message.includes(value));
+    return true;
+  });
+  stub.mock.mockImplementation(async()=>new Response(null,{status:401}));
+  await assert.rejects(tab.read("explore",ctx,prompts),err=>err.message.includes("401")&&!err.preflightHeaders);
+});
